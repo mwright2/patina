@@ -20,8 +20,11 @@ Requires Rust 1.99+ (the toolchain is stable via `rust-toolchain.toml`).
 
 Install sqlx-cli, used for migrations and compile-time query data:
 
-    cargo install sqlx-cli --locked --no-default-features --features sqlite
+      cargo install sqlx-cli --version ~0.9 --no-default-features --features sqlite
 
+Tests that use `#[sqlx::test]` read `DATABASE_URL` from `.env`, so create
+it before running `cargo test`.
+      
 Create a `.env` file pointing at a throwaway development database
 (never at `data/`):
 
