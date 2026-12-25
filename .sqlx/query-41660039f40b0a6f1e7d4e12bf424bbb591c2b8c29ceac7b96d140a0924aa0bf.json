@@ -1,0 +1,98 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id: TransactionId\", t.account_id AS \"account_id: AccountId\",\n                  t.posted_on AS \"posted_on: NaiveDate\", t.payee, t.amount AS \"amount: Money\",\n                  l.amount AS \"line_amount?: Money\", l.category_id AS \"category_id?: CategoryId\"\n           FROM transactions t\n           LEFT JOIN transaction_lines l ON l.transaction_id = t.id\n           WHERE t.posted_on >= ? AND t.posted_on < ?\n           ORDER BY t.posted_on, t.id, l.position",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: TransactionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "account_id: AccountId",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "name": "posted_on: NaiveDate",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "posted_on"
+          }
+        }
+      },
+      {
+        "name": "payee",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "payee"
+          }
+        }
+      },
+      {
+        "name": "amount: Money",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "name": "line_amount?: Money",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transaction_lines",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "name": "category_id?: CategoryId",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transaction_lines",
+            "name": "category_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "41660039f40b0a6f1e7d4e12bf424bbb591c2b8c29ceac7b96d140a0924aa0bf"
+}

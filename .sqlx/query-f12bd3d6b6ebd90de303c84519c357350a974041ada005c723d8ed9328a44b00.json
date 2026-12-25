@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO transactions (account_id, posted_on, payee, amount)\n           VALUES (?, ?, ?, ?)\n           RETURNING id AS \"id!: TransactionId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: TransactionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f12bd3d6b6ebd90de303c84519c357350a974041ada005c723d8ed9328a44b00"
+}
