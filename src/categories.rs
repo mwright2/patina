@@ -1,5 +1,7 @@
 pub mod model;
+pub mod repo;
 
 pub use model::{
-    Category, CategoryGroup, GroupKind, NewCategory, NewCategoryGroup, ParseGroupKindError,
+    Category, CategoryGroup, GroupKind, KindChangeError, NewCategory, NewCategoryGroup,
+    ParseGroupKindError,
 };

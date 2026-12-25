@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: CategoryGroupId\", name, kind, archived AS \"archived: bool\"\n           FROM category_groups\n           WHERE archived = 0\n           ORDER BY name",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: CategoryGroupId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "category_groups",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "name",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_groups",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "kind",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_groups",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "name": "archived: bool",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "category_groups",
+            "name": "archived"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "f9c671a2f2578e2dfb2027b6f1bcb26c1563b259a6e26d684452e86a5007ef26"
+}

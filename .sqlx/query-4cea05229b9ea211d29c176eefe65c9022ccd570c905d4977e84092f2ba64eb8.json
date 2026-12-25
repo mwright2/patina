@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE category_groups SET name = ?, archived = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "4cea05229b9ea211d29c176eefe65c9022ccd570c905d4977e84092f2ba64eb8"
+}

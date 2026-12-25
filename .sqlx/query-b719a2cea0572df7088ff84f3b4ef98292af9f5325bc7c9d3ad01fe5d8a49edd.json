@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT group_id AS \"group_id: CategoryGroupId\" FROM categories WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "group_id: CategoryGroupId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "categories",
+            "name": "group_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b719a2cea0572df7088ff84f3b4ef98292af9f5325bc7c9d3ad01fe5d8a49edd"
+}

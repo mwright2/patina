@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO category_groups (name, kind) VALUES (?, ?)\n           RETURNING id AS \"id!: CategoryGroupId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: CategoryGroupId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "category_groups",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6487e6ca52fd7aa1a4921f3bfbf49374618f5fe2496204ba6845acb0bea8f7fb"
+}

@@ -1,4 +1,7 @@
-use std::{fmt, str::FromStr};
+use std::{
+    fmt::{self, Display},
+    str::FromStr,
+};
 
 use crate::kernel::{CategoryGroupId, CategoryId, Name};
 
@@ -31,6 +34,12 @@ impl fmt::Display for ParseGroupKindError {
 }
 
 impl std::error::Error for ParseGroupKindError {}
+
+impl Display for GroupKind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
 
 impl FromStr for GroupKind {
     type Err = ParseGroupKindError;
@@ -71,6 +80,22 @@ pub struct Category {
     pub archived: bool,
 }
 
+// A category's kind is its group's kind, and it never changes (0005, 0009).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("category kind cannot change from {from} to {to}")]
+pub struct KindChangeError {
+    pub from: GroupKind,
+    pub to: GroupKind,
+}
+
+pub fn check_kind_unchanged(from: GroupKind, to: GroupKind) -> Result<(), KindChangeError> {
+    if from == to {
+        Ok(())
+    } else {
+        Err(KindChangeError { from, to })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,5 +116,28 @@ mod tests {
                 "input: {input:?}"
             );
         }
+    }
+
+    #[test]
+    fn same_kind_is_allowed() {
+        for kind in GroupKind::ALL {
+            assert_eq!(check_kind_unchanged(kind, kind), Ok(()));
+        }
+    }
+
+    #[test]
+    fn different_kinds_are_rejected() {
+        let err = check_kind_unchanged(GroupKind::Expense, GroupKind::Income).unwrap_err();
+        assert_eq!(
+            err,
+            KindChangeError {
+                from: GroupKind::Expense,
+                to: GroupKind::Income
+            }
+        );
+        assert_eq!(
+            err.to_string(),
+            "category kind cannot change from expense to income"
+        );
     }
 }
