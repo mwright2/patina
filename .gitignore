@@ -8,4 +8,9 @@
 *.sqlite
 *.ofx
 *.qfx
+*.csv
+!/tests/fixtures/*.csv
+!/tests/fixtures/*.ofx
+!/tests/fixtures/*.qfx
+
 .env
