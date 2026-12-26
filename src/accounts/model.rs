@@ -26,6 +26,16 @@ impl AccountKind {
             AccountKind::Cash => "cash",
         }
     }
+
+    /// The name shown to the user. Unlinke `as_str`, it is free to change
+    pub const fn label(self) -> &'static str {
+        match self {
+            AccountKind::Checking => "Checking",
+            AccountKind::Savings => "Savings",
+            AccountKind::CreditCard => "Credit card",
+            AccountKind::Cash => "Cash",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

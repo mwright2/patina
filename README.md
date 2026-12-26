@@ -16,6 +16,19 @@ Requires Rust 1.99+ (the toolchain is pinned to 1.99 via `rust-toolchain.toml`).
     cargo build
     cargo run
 
+## Running
+
+`cargo run`, then open <http://127.0.0.1:7284>. Press Ctrl+C to stop.
+
+Patina answers only this PC and has no login, so anyone who can use this
+PC can open it.
+
+| Variable          | Default          | Meaning                                        |
+| ----------------- | ---------------- | ---------------------------------------------- |
+| `PATINA_DATABASE` | `data/patina.db` | Database file                                  |
+| `PATINA_PORT`     | `7284`           | Port                                           |
+| `PATINA_LOG`      | `info`           | `off`, `error`, `warn`, `info`, `debug`, `trace` |
+
 ## Development
 
 Install sqlx-cli, used for migrations and compile-time query data:

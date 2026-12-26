@@ -11,12 +11,20 @@ publish = false
 overflow-checks = true
 
 [dependencies]
+anyhow = "1.0.105"
+askama = { version = "0.16.1", default-features = false, features = ["derive", "std"] }
+axum = { version = "0.8.9", default-features = false, features = ["form", "http1", "tokio"] }
 chrono = { version = "0.4.45", default-features = false, features = ["now", "std"] }
 csv = "1.4.0"
 encoding_rs = "0.8.44"
+serde = { version = "1.0.230", default-features = false, features = ["derive"] }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "chrono"] }
 thiserror = "2.0.24"
-tokio = { version = "1.53.2", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1.53.2", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tower-http = { version = "0.7.1", features = ["catch-panic", "csrf", "trace"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"
 
 [dev-dependencies]
 tempfile = "3.27"
+tower = { version = "0.5.3", features = ["util"] }

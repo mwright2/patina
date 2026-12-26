@@ -1,1 +1,2 @@
 tests/fixtures/** -text
+static/htmx.min.js -text

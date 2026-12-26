@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Accounts{% endblock %}
+
+{% block main %}
+<h1>Accounts</h1>
+
+{% if accounts.is_empty() %}
+<p>No accounts yet. Add your first one below.</p>
+{% else %}
+<table>
+  <thead>
+    <tr><th>Name</th><th>Kind</th></tr>
+  </thead>
+  <tbody>
+    {% for account in accounts %}
+    <tr><td>{{ account.name }}</td><td>{{ account.kind.label() }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2>Add an account</h2>
+<form action="/accounts" method="post" hx-post="/accounts">
+  <label for="name">Name</label>
+  <input id="name" name="name" value="{{ form.name }}" required autofocus autocomplete="off"
+    {% if errors.name.is_some() %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+  {% if let Some(message) = errors.name %}
+  <p class="error" id="name-error">{{ message }}</p>
+  {% endif %}
+
+  <label for="kind">Kind</label>
+  <select id="kind" name="kind" required
+    {% if errors.kind.is_some() %}aria-invalid="true" aria-describedby="kind-error"{% endif %}>
+    <option value="">Choose...</option>
+    {% for kind in AccountKind::ALL %}
+    <option value="{{ kind.as_str() }}"{% if form.kind == kind.as_str() %} selected{% endif %}>{{ kind.label() }}</option>
+    {% endfor %}
+  </select>
+  {% if let Some(message) = errors.kind %}
+  <p class="error" id="kind-error">{{ message }}</p>
+  {% endif %}
+
+  <button>Add account</button>
+</form>
+{% endblock %}

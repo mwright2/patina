@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light dark;
+  --accent: light-dark(#1f6f5c, #6cc5ad);
+  --error: light-dark(#b3261e, #ff8a80);
+  --border: light-dark(#d0d5d2, #444b48);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1rem 3rem;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+header {
+  display: flex;
+  gap: 1.5rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+a, header strong { color: var(--accent); }
+
+table { width: 100%; border-collapse: collapse; }
+
+th, td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+form { display: grid; gap: 0.25rem; max-width: 24rem; }
+
+input, select, button { padding: 0.5rem; font: inherit; }
+
+label:not(:first-child), button { margin-top: 0.75rem; }
+
+[aria-invalid] { border: 2px solid var(--error); }
+
+.error { margin: 0; color: var(--error); }
