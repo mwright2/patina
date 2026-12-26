@@ -11,7 +11,7 @@ publish = false
 overflow-checks = true
 
 [dependencies]
-chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+chrono = { version = "0.4.45", default-features = false, features = ["now", "std"] }
 csv = "1.4.0"
 encoding_rs = "0.8.44"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite", "macros", "migrate", "chrono"] }

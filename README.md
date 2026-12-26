@@ -45,6 +45,24 @@ All real financial data — the SQLite database and any bank export files —
 lives in `data/`, which is git-ignored. Never commit real data.
 Test fixtures use fake data and live under `tests/fixtures/`.
 
+### Restoring a backup
+
+Before upgrading the database, Patina saves a copy in `data/backups/`.
+The `v` number in the name is the database version it holds. These
+copies are on the same disk, so keep your own backups elsewhere too.
+
+To go back to one:
+
+1. Stop Patina.
+2. Move `patina.db`, `patina.db-wal` and `patina.db-shm` (the last two
+   may not exist) out of `data/` and into a folder together. A leftover
+   `-wal` file can corrupt the restored database.
+3. Copy the backup to `data/patina.db`.
+4. Start the version of Patina you used before the upgrade. The newer
+   version would upgrade the database again.
+
+Anything entered after the backup was made is not in it.
+
 ## Design
 
 Architecture decisions are recorded in [`docs/decisions/`](docs/decisions/).
