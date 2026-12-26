@@ -1,0 +1,6 @@
+"Account","Transaction Date","Posted Date","No.","Description","Debit","Credit","Long Description"
+"Fake Checking","11/27/2026","11/30/2026","","FAKE GROCER","-42.50","","FAKE GROCER 0012 SPRINGFIELD"
+"Fake Checking","11/30/2026","11/30/2026","","CORNER CAFE","-4.50","","CORNER CAFE SPRINGFIELD"
+"Fake Checking","11/30/2026","11/30/2026","","CORNER CAFE","-4.50","","CORNER CAFE SPRINGFIELD"
+"Fake Checking","12/01/2026","12/01/2026","","ACME PAYROLL","","1500.00","ACME CORP PAYROLL"
+"Fake Checking","12/02/2026","12/02/2026","1001","CHECK","-100.00","","CHECK 1001"
