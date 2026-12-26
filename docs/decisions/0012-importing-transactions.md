@@ -121,6 +121,5 @@ duplicates. Imported transactions are uncategorized.
 - Backing up before migrations (0006) must exist before the first
   migration that runs after real data is imported.
 - Crates added: `csv` and `encoding_rs`.
-- It isn't known whether pending transactions appear with a blank posted
-  date. If they do, they reject the file until a rule for skipping them
-  is added.
+- The bank leaves pending transactions out of its export, so they are
+  imported once they post. A blank posted date still rejects the file.
