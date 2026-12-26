@@ -1,14 +1,11 @@
-use std::borrow::Cow;
-
 use ::csv::{Reader, StringRecord};
-use chrono::{Datelike, NaiveDate};
-use encoding_rs::WINDOWS_1252;
 
 use super::{
     amount::parse_amount,
-    model::{Statement, StatementRow},
+    file::{ParseError, RowError, RowProblem, collapse_whitespace, decode, parse_date},
+    model::{Format, Statement, StatementRow},
 };
-use crate::kernel::{Money, money::ParseMoneyError};
+use crate::kernel::Money;
 
 /// Which columns a bank's CSV uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,42 +31,6 @@ pub const BANK_NAME: CsvFormat = CsvFormat {
     debit: "Debit",
     credit: "Credit",
 };
-
-#[derive(Debug, thiserror::Error)]
-pub enum ParseError {
-    #[error("the file has no {0:?} column")]
-    MissingColumn(&'static str),
-    #[error("the file has transactions from more than one account")]
-    SeveralAccounts,
-    #[error("some rows could not be read")]
-    BadRows(Vec<RowError>),
-    #[error("the file is not valid CSV")]
-    Csv(#[from] ::csv::Error),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("line {line}: {problem}")]
-pub struct RowError {
-    pub line: u64,
-    pub problem: RowProblem,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum RowProblem {
-    #[error("expected {expected} columns, found {found}")]
-    ColumnCount { expected: usize, found: usize },
-    #[error("invalid date {0:?}")]
-    Date(String),
-    #[error("invalid amount {text:?}: {source}")]
-    Amount {
-        text: String,
-        source: ParseMoneyError,
-    },
-    #[error("needs either a debit or a credit")]
-    DebitOrCredit,
-    #[error("amount {0:?} has the wrong sign for its column")]
-    Sign(String),
-}
 
 /// Reads a whole file, or reports every row that could not be read.
 pub fn parse(bytes: &[u8], format: &CsvFormat) -> Result<Statement, ParseError> {
@@ -106,17 +67,7 @@ pub fn parse(bytes: &[u8], format: &CsvFormat) -> Result<Statement, ParseError> 
     if !errors.is_empty() {
         return Err(ParseError::BadRows(errors));
     }
-    Ok(Statement::new(rows))
-}
-
-/// Banks send UTF-8 or Windows-1252, without saying which. Line endings become
-/// `\n` because the csv crate's line numbers are one too low with `\r\n`.
-fn decode(bytes: &[u8]) -> String {
-    let text = match str::from_utf8(bytes) {
-        Ok(text) => Cow::Borrowed(text),
-        Err(_) => WINDOWS_1252.decode(bytes).0,
-    };
-    text.replace("\r\n", "\n")
+    Ok(Statement::new(Format::Csv, rows))
 }
 
 /// Where each column is in this file.
@@ -174,17 +125,9 @@ impl Columns {
             amount,
             payee: collapse_whitespace(payee),
             description: record[self.description].to_owned(),
-            key: format!("csv|{date}|{}|{payee}", amount.cents()),
+            key: format!("{date}|{}|{payee}", amount.cents()),
         })
     }
-}
-
-fn parse_date(text: &str, format: &str) -> Result<NaiveDate, RowProblem> {
-    NaiveDate::parse_from_str(text.trim(), format)
-        .ok()
-        // %Y reads "26" as the year 26.
-        .filter(|date| date.year() >= 1900)
-        .ok_or_else(|| RowProblem::Date(text.to_owned()))
 }
 
 fn read_amount(debit: &str, credit: &str) -> Result<Money, RowProblem> {
@@ -210,13 +153,12 @@ fn read_amount(debit: &str, credit: &str) -> Result<Money, RowProblem> {
     Ok(amount)
 }
 
-fn collapse_whitespace(text: &str) -> String {
-    text.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 #[cfg(test)]
 mod tests {
+    use chrono::NaiveDate;
+
     use super::*;
+    use crate::kernel::money::ParseMoneyError;
 
     const HEADER: &str = r#""Account","Transaction Date","Posted Date","No.","Description","Debit","Credit","Long Description""#;
 

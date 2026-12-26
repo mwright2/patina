@@ -4,6 +4,24 @@ use chrono::NaiveDate;
 
 use crate::kernel::{Money, TransactionId};
 
+/// The kind of file a statement came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Csv,
+    /// Also QFX and QBO.
+    Ofx,
+}
+
+impl Format {
+    /// How every key from this format starts. Stored, so it must not change.
+    pub const fn key_prefix(self) -> &'static str {
+        match self {
+            Format::Csv => "csv|",
+            Format::Ofx => "ofx|",
+        }
+    }
+}
+
 /// One transaction read from a bank file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StatementRow {
@@ -21,19 +39,25 @@ pub struct StatementRow {
 /// The rows of one bank file. Every key is unique.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Statement {
+    format: Format,
     rows: Vec<StatementRow>,
 }
 
 impl Statement {
-    /// Numbers rows that share a key: the first gets `|1`, the next `|2`.
-    pub fn new(mut rows: Vec<StatementRow>) -> Self {
+    /// Completes each key with the format's prefix and a number: of the rows
+    /// that share a key, the first gets `|1`, the next `|2`.
+    pub fn new(format: Format, mut rows: Vec<StatementRow>) -> Self {
         let mut seen: HashMap<String, u32> = HashMap::new();
         for row in &mut rows {
             let count = seen.entry(row.key.clone()).or_default();
             *count += 1;
-            row.key = format!("{}|{count}", row.key);
+            row.key = format!("{}{}|{count}", format.key_prefix(), row.key);
         }
-        Statement { rows }
+        Statement { format, rows }
+    }
+
+    pub fn format(&self) -> Format {
+        self.format
     }
 
     pub fn rows(&self) -> &[StatementRow] {
@@ -66,8 +90,8 @@ mod tests {
 
     #[test]
     fn numbers_rows_that_share_a_key() {
-        let statement = Statement::new(vec![row("cafe"), row("grocer"), row("cafe")]);
+        let statement = Statement::new(Format::Csv, vec![row("cafe"), row("grocer"), row("cafe")]);
         let keys: Vec<&str> = statement.rows().iter().map(|r| r.key.as_str()).collect();
-        assert_eq!(keys, ["cafe|1", "grocer|1", "cafe|2"]);
+        assert_eq!(keys, ["csv|cafe|1", "csv|grocer|1", "csv|cafe|2"]);
     }
 }

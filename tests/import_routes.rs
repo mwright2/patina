@@ -12,6 +12,7 @@ use patina::{
 use sqlx::SqlitePool;
 
 const FILE: &str = include_str!("fixtures/BANK_NAME.csv");
+const QFX: &str = include_str!("fixtures/BANK_NAME.qfx");
 
 async fn add_account(pool: &SqlitePool) -> AccountId {
     let new = NewAccount {
@@ -137,4 +138,17 @@ async fn archived_account_is_refused(pool: SqlitePool) {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(body.contains("this account is archived"), "{body}");
     assert_eq!(count(&pool).await, 0);
+}
+
+#[sqlx::test]
+async fn an_account_filled_from_qfx_refuses_csv(pool: SqlitePool) {
+    let id = add_account(&pool).await;
+    let (status, body) = upload(&pool, id, QFX).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.contains("New transactions: 5"), "{body}");
+
+    let (status, body) = upload(&pool, id, FILE).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body.contains("another type of file"), "{body}");
+    assert_eq!(count(&pool).await, 5);
 }

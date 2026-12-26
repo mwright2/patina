@@ -2,9 +2,8 @@ use patina::{
     accounts::{self, AccountKind, NewAccount},
     db,
     import::{
-        Statement,
-        csv::{self, BANK_NAME},
-        repo,
+        Statement, file,
+        repo::{self, ImportError},
     },
     kernel::{AccountId, Money, Name},
     transactions::{self, ArchivedError, repo::SaveError},
@@ -12,9 +11,10 @@ use patina::{
 use sqlx::{SqliteConnection, SqlitePool};
 
 const FILE: &str = include_str!("fixtures/BANK_NAME.csv");
+const QFX: &str = include_str!("fixtures/BANK_NAME.qfx");
 
 fn parse(file: &str) -> Statement {
-    csv::parse(file.as_bytes(), &BANK_NAME).unwrap()
+    file::parse(file.as_bytes()).unwrap()
 }
 
 async fn add_account(conn: &mut SqliteConnection, name: &str) -> AccountId {
@@ -116,7 +116,35 @@ async fn archived_account_rejects_the_import(pool: SqlitePool) {
 
     let err = repo::save(&mut tx, id, &parse(FILE)).await.unwrap_err();
     assert!(
-        matches!(err, SaveError::Archived(ArchivedError::Account(a)) if a == id),
+        matches!(err, ImportError::Save(SaveError::Archived(ArchivedError::Account(a))) if a == id),
         "{err:?}"
     );
+}
+
+#[sqlx::test]
+async fn qfx_ids_recognize_a_row_whose_payee_changed(pool: SqlitePool) {
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    let account = add_account(&mut tx, "Checking").await;
+
+    let summary = repo::save(&mut tx, account, &parse(QFX)).await.unwrap();
+    assert_eq!(summary.imported.len(), 5);
+
+    let revised = parse(&QFX.replace("ACME PAYROLL", "ACME CORP"));
+    let summary = repo::save(&mut tx, account, &revised).await.unwrap();
+    assert!(summary.imported.is_empty());
+    assert_eq!(summary.duplicates.len(), 5);
+}
+
+#[sqlx::test]
+async fn an_account_accepts_only_one_file_format(pool: SqlitePool) {
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    for (name, first, second) in [("One", FILE, QFX), ("Two", QFX, FILE)] {
+        let account = add_account(&mut tx, name).await;
+        repo::save(&mut tx, account, &parse(first)).await.unwrap();
+
+        let err = repo::save(&mut tx, account, &parse(second))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, ImportError::OtherFormat), "{name}: {err:?}");
+    }
 }

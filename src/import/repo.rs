@@ -1,6 +1,6 @@
 use sqlx::{Sqlite, SqliteConnection};
 
-use super::model::{ImportSummary, Statement, StatementRow};
+use super::model::{Format, ImportSummary, Statement, StatementRow};
 use crate::{
     db,
     kernel::{AccountId, TransactionId},
@@ -10,12 +10,38 @@ use crate::{
     },
 };
 
+#[derive(Debug, thiserror::Error)]
+pub enum ImportError {
+    /// Keys from different formats never match, so everything would be
+    /// imported a second time (0016).
+    #[error("the account was filled from another file format")]
+    OtherFormat,
+    #[error(transparent)]
+    Save(#[from] SaveError),
+}
+
+impl From<db::Error> for ImportError {
+    fn from(err: db::Error) -> Self {
+        ImportError::Save(err.into())
+    }
+}
+
+impl From<sqlx::Error> for ImportError {
+    fn from(err: sqlx::Error) -> Self {
+        ImportError::Save(err.into())
+    }
+}
+
 /// Saves every row that hasn't been imported into this account before.
 pub async fn save(
     tx: &mut sqlx::Transaction<'_, Sqlite>,
     account_id: AccountId,
     statement: &Statement,
-) -> Result<ImportSummary, SaveError> {
+) -> Result<ImportSummary, ImportError> {
+    if has_other_format(tx, account_id, statement.format()).await? {
+        return Err(ImportError::OtherFormat);
+    }
+
     let mut summary = ImportSummary::default();
 
     for row in statement.rows() {
@@ -36,6 +62,27 @@ pub async fn save(
     }
 
     Ok(summary)
+}
+
+async fn has_other_format(
+    conn: &mut SqliteConnection,
+    account_id: AccountId,
+    format: Format,
+) -> Result<bool, db::Error> {
+    let prefix = format.key_prefix();
+    let found = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM transaction_imports
+               WHERE account_id = ? AND substr(import_key, 1, length(?)) <> ?
+           ) AS "found!: bool""#,
+        account_id,
+        prefix,
+        prefix,
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+
+    Ok(found)
 }
 
 /// True even if the imported transaction was deleted since (0012).

@@ -9,10 +9,11 @@ use axum::{
 };
 
 use super::{
-    csv::{self, ParseError, RowError},
+    file::{self, ParseError, RowError},
     model::{ImportSummary, Statement},
-    repo,
+    repo::{self, ImportError},
 };
+
 use crate::{
     accounts::{self, Account},
     db,
@@ -39,6 +40,11 @@ enum Rejection {
     Interrupted,
     #[error("this account is archived")]
     Archived,
+    #[error(
+        "this account was filled from another type of file, \
+         so its transactions would be added twice"
+    )]
+    OtherFormat,
     #[error(transparent)]
     Parse(#[from] ParseError),
 }
@@ -106,8 +112,9 @@ async fn upload(
                 })?;
                 return Ok(page.into_response());
             }
-            Err(SaveError::Archived(_)) => Rejection::Archived,
-            Err(SaveError::Db(err)) => return Err(err.into()),
+            Err(ImportError::OtherFormat) => Rejection::OtherFormat,
+            Err(ImportError::Save(SaveError::Archived(_))) => Rejection::Archived,
+            Err(ImportError::Save(SaveError::Db(err))) => return Err(err.into()),
         },
     };
 
@@ -123,7 +130,7 @@ async fn read_statement(multipart: Multipart) -> Result<Statement, Rejection> {
     if file.is_empty() {
         return Err(Rejection::NoFile);
     }
-    Ok(csv::parse(&file, &csv::BANK_NAME)?)
+    Ok(file::parse(&file)?)
 }
 
 /// The form's `file` field, or nothing if the form has none.
@@ -140,7 +147,7 @@ async fn save(
     state: &AppState,
     id: AccountId,
     statement: &Statement,
-) -> Result<ImportSummary, SaveError> {
+) -> Result<ImportSummary, ImportError> {
     let mut tx = db::begin_write(&state.pool).await?;
     let summary = repo::save(&mut tx, id, statement).await?;
     tx.commit().await?;

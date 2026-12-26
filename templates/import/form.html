@@ -26,8 +26,8 @@
 
 <form action="/accounts/{{ account.id }}/import" method="post" enctype="multipart/form-data"
   hx-post="/accounts/{{ account.id }}/import">
-  <label for="file">CSV file from your bank</label>
-  <input id="file" name="file" type="file" accept=".csv,text/csv" required
+    <label for="file">File from your bank (QFX, QBO or CSV)</label>
+    <input id="file" name="file" type="file" accept=".qfx,.qbo,.ofx,.csv" required
     {% if rejection.is_some() %}aria-invalid="true" aria-describedby="file-error"{% endif %}>
   <button>Import</button>
 </form>

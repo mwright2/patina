@@ -1,7 +1,9 @@
 pub mod amount;
 pub mod csv;
+pub mod file;
 pub mod model;
+pub mod ofx;
 pub mod repo;
 pub mod routes;
 
-pub use model::{ImportSummary, Statement, StatementRow};
+pub use model::{Format, ImportSummary, Statement, StatementRow};
