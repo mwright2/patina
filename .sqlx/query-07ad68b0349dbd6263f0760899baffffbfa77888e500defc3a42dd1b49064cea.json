@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT count(*) AS \"changed!: i64\"\n           FROM transaction_imports ti\n           JOIN transactions t ON t.id = ti.transaction_id\n           WHERE ti.import_id = ?\n             AND (t.account_id <> ti.account_id\n                  OR EXISTS (\n                      SELECT 1 FROM transaction_lines l\n                      WHERE l.transaction_id = t.id\n                        AND (l.category_id IS NOT NULL OR l.position > 0)\n                  ))",
+  "describe": {
+    "columns": [
+      {
+        "name": "changed!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "07ad68b0349dbd6263f0760899baffffbfa77888e500defc3a42dd1b49064cea"
+}

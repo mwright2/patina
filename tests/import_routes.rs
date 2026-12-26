@@ -2,7 +2,7 @@ mod common;
 
 use axum::{
     body::Body,
-    http::{StatusCode, header},
+    http::{Response, StatusCode, header},
 };
 use common::{get, read, request, send};
 use patina::{
@@ -37,6 +37,14 @@ async fn upload(pool: &SqlitePool, id: AccountId, file: &str) -> (StatusCode, St
         .body(Body::from(body))
         .unwrap();
     read(send(pool, request).await).await
+}
+
+async fn undo(pool: &SqlitePool, uri: &str) -> Response<Body> {
+    let request = request("POST", uri)
+        .header("sec-fetch-site", "same-origin")
+        .body(Body::empty())
+        .unwrap();
+    send(pool, request).await
 }
 
 async fn count(pool: &SqlitePool) -> i64 {
@@ -151,4 +159,72 @@ async fn an_account_filled_from_qfx_refuses_csv(pool: SqlitePool) {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(body.contains("another type of file"), "{body}");
     assert_eq!(count(&pool).await, 5);
+}
+
+#[sqlx::test]
+async fn an_empty_import_list_says_so(pool: SqlitePool) {
+    let (status, body) = get(&pool, "/imports").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("No imports yet"), "{body}");
+}
+
+#[sqlx::test]
+async fn an_import_is_listed_and_can_be_undone(pool: SqlitePool) {
+    let id = add_account(&pool).await;
+    let (_, body) = upload(&pool, id, FILE).await;
+    assert!(body.contains(r#"href="/imports/1/undo""#), "{body}");
+
+    let (_, body) = get(&pool, "/imports").await;
+    assert!(body.contains("<td>export.csv</td>"), "{body}");
+    assert!(body.contains("<td>Joint Checking</td>"), "{body}");
+    assert!(body.contains(r#"<td class="amount">5</td>"#), "{body}");
+    assert!(body.contains(r#"href="/imports/1/undo""#), "{body}");
+
+    // Asking changes nothing.
+    let (status, body) = get(&pool, "/imports/1/undo").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("will be deleted: 5"), "{body}");
+    assert_eq!(count(&pool).await, 5);
+
+    let response = undo(&pool, "/imports/1/undo").await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(response.headers()[header::LOCATION], "/imports");
+    assert_eq!(count(&pool).await, 0);
+
+    // A second click finds nothing to undo.
+    let (status, _) = read(undo(&pool, "/imports/1/undo").await).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (status, _) = get(&pool, "/imports/1/undo").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test]
+async fn the_undo_page_mentions_lost_work_only_if_there_is_any(pool: SqlitePool) {
+    let id = add_account(&pool).await;
+    upload(&pool, id, FILE).await;
+    let (_, body) = get(&pool, "/imports/1/undo").await;
+    assert!(!body.contains("Of those"), "{body}");
+    assert!(!body.contains("Already deleted"), "{body}");
+
+    sqlx::raw_sql(
+        "INSERT INTO accounts (id, name, kind) VALUES (50, 'Other', 'cash');
+         UPDATE transactions SET account_id = 50 WHERE payee = 'CORNER CAFE';
+         DELETE FROM transactions WHERE payee = 'CHECK';",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (_, body) = get(&pool, "/imports/1/undo").await;
+    assert!(body.contains("will be deleted: 4"), "{body}");
+    assert!(body.contains("another account since: 2"), "{body}");
+    assert!(body.contains("if imported again: 1"), "{body}");
+}
+
+#[sqlx::test]
+async fn an_import_that_adds_nothing_offers_no_undo(pool: SqlitePool) {
+    let id = add_account(&pool).await;
+    upload(&pool, id, FILE).await;
+    let (_, body) = upload(&pool, id, FILE).await;
+    assert!(!body.contains("/undo"), "{body}");
 }

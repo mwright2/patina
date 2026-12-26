@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO imports (account_id, imported_at, file_name)\n           VALUES (?, datetime('now'), ?)\n           RETURNING id AS \"id!: ImportId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: ImportId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "imports",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "61bac59cca17382a0f0fe1cac674e0b526a68948c395362fc2a95eb80b953091"
+}

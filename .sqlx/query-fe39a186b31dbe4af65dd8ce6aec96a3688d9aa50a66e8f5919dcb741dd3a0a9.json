@@ -1,0 +1,76 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT i.id AS \"id!: ImportId\", a.name AS \"account!\",\n                  i.imported_at AS \"imported_at?: DateTime<Local>\", i.file_name AS \"file_name?\",\n                  count(ti.import_key) AS \"added!: i64\",\n                  count(ti.transaction_id) AS \"remaining!: i64\"\n           FROM imports i\n           JOIN accounts a ON a.id = i.account_id\n           LEFT JOIN transaction_imports ti ON ti.import_id = i.id\n           GROUP BY i.id\n           ORDER BY i.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: ImportId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "imports",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "account!",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "accounts",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "name": "imported_at?: DateTime<Local>",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imports",
+            "name": "imported_at"
+          }
+        }
+      },
+      {
+        "name": "file_name?",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "imports",
+            "name": "file_name"
+          }
+        }
+      },
+      {
+        "name": "added!: i64",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "remaining!: i64",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "fe39a186b31dbe4af65dd8ce6aec96a3688d9aa50a66e8f5919dcb741dd3a0a9"
+}

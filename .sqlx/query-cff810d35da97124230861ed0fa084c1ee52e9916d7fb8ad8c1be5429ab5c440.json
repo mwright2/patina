@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM transaction_imports WHERE import_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "cff810d35da97124230861ed0fa084c1ee52e9916d7fb8ad8c1be5429ab5c440"
+}

@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use chrono::NaiveDate;
+use chrono::{DateTime, Local, NaiveDate};
 
-use crate::kernel::{Money, TransactionId};
+use crate::kernel::{ImportId, Money, Name, TransactionId};
 
 /// The kind of file a statement came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,9 +68,26 @@ impl Statement {
 /// What saving a statement did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ImportSummary {
+    /// `None` if every row was a duplicate, because then nothing is recorded.
+    pub import_id: Option<ImportId>,
     pub imported: Vec<TransactionId>,
     /// Rows skipped because they were imported before.
     pub duplicates: Vec<StatementRow>,
+}
+
+/// A past import, which can be undone (0017).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Import {
+    pub id: ImportId,
+    pub account: Name,
+    /// `None` if this stands for everything imported into the account before
+    /// imports were recorded.
+    pub imported_at: Option<DateTime<Local>>,
+    pub file_name: Option<String>,
+    /// How many transactions it added.
+    pub added: i64,
+    /// How many of those still exist.
+    pub remaining: i64,
 }
 
 #[cfg(test)]

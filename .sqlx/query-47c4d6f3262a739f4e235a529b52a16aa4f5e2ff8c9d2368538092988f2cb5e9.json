@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO transaction_imports\n             (account_id, import_key, import_id, description, transaction_id)\n         VALUES (?, ?, ?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": []
+  },
+  "hash": "47c4d6f3262a739f4e235a529b52a16aa4f5e2ff8c9d2368538092988f2cb5e9"
+}

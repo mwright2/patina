@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT transaction_id AS \"id!: TransactionId\"\n           FROM transaction_imports\n           WHERE import_id = ? AND transaction_id IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: TransactionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transaction_imports",
+            "name": "transaction_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "e5c69832f0dc9f2c3db32d5bc0db1899258deb022fe4a5d07db57f83173c3d13"
+}

@@ -32,4 +32,9 @@
   {% endif %}
   <a href="/accounts/{{ account.id }}/import">import another file</a>
 </p>
+
+{% if let Some(id) = summary.import_id %}
+<p>Wrong account or file? <a href="/imports/{{ id }}/undo">Undo this import</a></p>
+{% endif %}
+
 {% endblock %}

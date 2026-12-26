@@ -6,4 +6,4 @@ pub mod ofx;
 pub mod repo;
 pub mod routes;
 
-pub use model::{Format, ImportSummary, Statement, StatementRow};
+pub use model::{Format, Import, ImportSummary, Statement, StatementRow};

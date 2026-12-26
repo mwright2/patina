@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Undo import{% endblock %}
+
+{% block main %}
+<h1>Undo this import into {{ import.account }}?</h1>
+
+{% if let Some(time) = import.imported_at %}
+<p>{{ import.file_name.as_deref().unwrap_or("Unnamed file") }}, imported {{ time.format("%b %-d, %Y %H:%M") }}</p>
+{% else %}
+<p>This is every file imported into this account before Patina kept a list of imports.
+  They can only be undone together.</p>
+{% endif %}
+
+<ul>
+  <li>Transactions that will be deleted: {{ import.remaining }}</li>
+  {% if changed > 0 %}
+  <li>Of those, categorized, split or moved to another account since: {{ changed }}</li>
+  {% endif %}
+  {% if import.added > import.remaining %}
+  <li>Already deleted, but will come back if imported again: {{ import.added - import.remaining }}</li>
+  {% endif %}
+</ul>
+
+<p>The file can then be imported again, into any account. If a later file contained some of the
+  same transactions, import that one again too.</p>
+<p><strong>This can't be reversed.</strong> Categories and other changes to these transactions
+  are lost.</p>
+
+{# Not hx-post: htmx would leave this page's address in the address bar, and it no longer exists. #}
+<form action="/imports/{{ import.id }}/undo" method="post">
+  <button>Undo import</button>
+</form>
+<p><a href="/imports">Keep it</a></p>
+{% endblock %}

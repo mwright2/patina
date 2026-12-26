@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Imports{% endblock %}
+
+{% block main %}
+<h1>Imports</h1>
+
+{% if imports.is_empty() %}
+<p>No imports yet. <a href="/accounts">Choose an account</a> to import a bank file.</p>
+{% else %}
+<table>
+  <thead>
+    <tr><th>Imported</th><th>File</th><th>Account</th><th class="amount">Added</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for import in imports %}
+    <tr>
+      {% if let Some(time) = import.imported_at %}
+      <td>{{ time.format("%b %-d, %Y %H:%M") }}</td>
+      <td>{{ import.file_name.as_deref().unwrap_or("Unnamed file") }}</td>
+      {% else %}
+      <td>Earlier</td>
+      <td>All files imported before this list existed</td>
+      {% endif %}
+      <td>{{ import.account }}</td>
+      <td class="amount">{{ import.added }}</td>
+      <td><a href="/imports/{{ import.id }}/undo">Undo</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
