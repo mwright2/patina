@@ -33,7 +33,6 @@ impl From<sqlx::Error> for ImportError {
     }
 }
 
-/// Saves every row that hasn't been imported into this account before.
 struct ImportRow {
     id: ImportId,
     account: String,

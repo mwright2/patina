@@ -37,5 +37,5 @@ macro_rules! id_type {
 id_type!(AccountId);
 id_type!(CategoryGroupId);
 id_type!(CategoryId);
-id_type!(TransactionId);
 id_type!(ImportId);
+id_type!(TransactionId);

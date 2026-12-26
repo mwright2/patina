@@ -8,7 +8,7 @@
 * { box-sizing: border-box; }
 
 body {
-  max-width: 60rem;
+  max-width: 80rem;
   margin: 0 auto;
   padding: 0 1rem 3rem;
   font: 1rem/1.5 system-ui, sans-serif;
