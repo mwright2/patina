@@ -8,7 +8,7 @@ pub fn parse_amount(text: &str) -> Result<Money, ParseMoneyError> {
         Some(rest) => ("-", rest),
         None => ("", text.strip_prefix('+').unwrap_or(text)),
     };
-    let unsigned = unsigned.strip_prefix('$').unwrap_or(unsigned);
+    let unsigned = drop_padding(unsigned.strip_prefix('$').unwrap_or(unsigned));
 
     if unsigned.is_empty() {
         return Err(ParseMoneyError::Empty);
@@ -26,6 +26,18 @@ pub fn parse_amount(text: &str) -> Result<Money, ParseMoneyError> {
     }
 
     format!("{sign}{unsigned}").parse()
+}
+
+/// Turns `42.5000` into `42.50`, for banks that write four decimal places.
+/// `42.5001` is left for `Money` to reject, and so is `1.000`, which could
+/// mean one thousand.
+fn drop_padding(unsigned: &str) -> &str {
+    match unsigned.split_once('.') {
+        Some((_, fraction)) if fraction.len() == 4 => {
+            unsigned.strip_suffix("00").unwrap_or(unsigned)
+        }
+        _ => unsigned,
+    }
 }
 
 /// `1,234` and `12,345,678` are valid; `1,23` is not. Without this check a
@@ -51,6 +63,10 @@ mod tests {
             ("$1,234.56", 123_456),
             ("-$1,234.56", -123_456),
             ("12,345,678.90", 1_234_567_890),
+            ("-42.5000", -4_250),
+            ("1500.1000", 150_010),
+            ("$1,234.5600", 123_456),
+            (".5000", 50),
         ];
 
         for (input, cents) in cases {
@@ -76,6 +92,9 @@ mod tests {
             ("--5.00", InvalidFormat),
             ("(12.30)", InvalidFormat),
             ("12.345", TooManyDecimals),
+            ("12.3456", TooManyDecimals),
+            ("1.000", TooManyDecimals),
+            ("12.xé00", InvalidFormat),
         ];
 
         for (input, expected) in cases {

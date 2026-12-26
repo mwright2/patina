@@ -67,7 +67,8 @@ download. There is no web layer yet.
 - Debits must not be positive and credits must not be negative. Exactly
   one of them must be filled in.
 - Amounts may have a sign, a `$` and correctly placed thousands commas.
-  Anything else is an error until a bank needs it.
+  Four decimal places are accepted if the last two are zeros. Anything
+  else is an error until a bank needs it.
 - The payee is the short description with whitespace collapsed. The
   long description is stored unchanged with the import record.
 - A file with more than one account is rejected.
