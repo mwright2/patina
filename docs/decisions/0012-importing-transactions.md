@@ -5,8 +5,8 @@
 
 ## Context
 
-Transactions come from bank exports (0001). The first source is a
-BANK_NAME Bank CSV. Files overlap, because each export covers a date
+Transactions come from bank exports (0001). The first source is a CSV 
+from one bank. Files overlap, because each export covers a date
 range, so importing must recognize rows it has seen. CSV rows have no
 ID. OFX has one (FITID), but some banks reuse it or change it on every
 download. There is no web layer yet.
@@ -120,3 +120,6 @@ duplicates. Imported transactions are uncategorized.
 - Backing up before migrations (0006) must exist before the first
   migration that runs after real data is imported.
 - Crates added: `csv` and `encoding_rs`.
+- It isn't known whether pending transactions appear with a blank posted
+  date. If they do, they reject the file until a rule for skipping them
+  is added.
