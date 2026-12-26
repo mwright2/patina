@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT (c.archived OR g.archived) AS \"archived!: bool\"\n           FROM categories c\n           JOIN category_groups g ON g.id = c.group_id\n           WHERE c.id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "archived!: bool",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "87665db9b893f82905fcb1c3e3c83f267e071663b279b43d9539d767a96a32f4"
+}

@@ -93,6 +93,48 @@ impl Transaction {
     pub fn month(&self) -> YearMonth {
         YearMonth::of(self.date)
     }
+
+    fn uses_category(&self, id: CategoryId) -> bool {
+        self.allocation
+            .lines()
+            .iter()
+            .any(|line| line.category_id == Some(id))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ArchivedError {
+    #[error("account {0} is archived")]
+    Account(AccountId),
+    #[error("category {0} is archived")]
+    Category(CategoryId),
+}
+
+/// An archived account can stay on a transaction that already uses it, but
+/// can't be newly picked (0011). `stored` is `None` for a new transaction.
+pub fn check_account(
+    id: AccountId,
+    archived: bool,
+    stored: Option<&Transaction>,
+) -> Result<(), ArchivedError> {
+    let already_used = stored.is_some_and(|txn| txn.account_id == id);
+    if archived && !already_used {
+        return Err(ArchivedError::Account(id));
+    }
+    Ok(())
+}
+
+/// The same rule for a line's category. Which line used it doesn't matter.
+pub fn check_category(
+    id: CategoryId,
+    archived: bool,
+    stored: Option<&Transaction>,
+) -> Result<(), ArchivedError> {
+    let already_used = stored.is_some_and(|txn| txn.uses_category(id));
+    if archived && !already_used {
+        return Err(ArchivedError::Category(id));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -107,6 +149,16 @@ mod tests {
         Line {
             amount: dollars(cents),
             category_id: category.map(CategoryId::new),
+        }
+    }
+
+    fn transaction(allocation: Allocation) -> Transaction {
+        Transaction {
+            id: TransactionId::new(1),
+            account_id: AccountId::new(1),
+            date: NaiveDate::from_ymd_opt(2026, 10, 31).unwrap(),
+            payee: "Grocer".to_owned(),
+            allocation,
         }
     }
 
@@ -154,13 +206,44 @@ mod tests {
 
     #[test]
     fn belongs_to_month_of_its_date() {
-        let txn = Transaction {
-            id: TransactionId::new(1),
-            account_id: AccountId::new(1),
-            date: NaiveDate::from_ymd_opt(2026, 10, 31).unwrap(),
-            payee: "Grocer".to_owned(),
-            allocation: Allocation::single(dollars(-500), None),
-        };
+        let txn = transaction(Allocation::single(dollars(-500), None));
         assert_eq!(txn.month(), YearMonth::new(2026, 10).unwrap());
+    }
+
+    #[test]
+    fn archived_account_is_allowed_only_if_already_used() {
+        let stored = transaction(Allocation::single(dollars(-500), None));
+        let used = AccountId::new(1);
+        let other = AccountId::new(2);
+
+        assert_eq!(check_account(other, false, None), Ok(()));
+        assert_eq!(check_account(used, true, Some(&stored)), Ok(()));
+        assert_eq!(
+            check_account(used, true, None),
+            Err(ArchivedError::Account(used))
+        );
+        assert_eq!(
+            check_account(other, true, Some(&stored)),
+            Err(ArchivedError::Account(other))
+        );
+    }
+
+    #[test]
+    fn archived_category_is_allowed_only_if_already_used() {
+        let lines = vec![line(-300, None), line(-200, Some(1))];
+        let stored = transaction(Allocation::split(dollars(-500), lines).unwrap());
+        let used = CategoryId::new(1);
+        let other = CategoryId::new(2);
+
+        assert_eq!(check_category(other, false, None), Ok(()));
+        assert_eq!(check_category(used, true, Some(&stored)), Ok(()));
+        assert_eq!(
+            check_category(used, true, None),
+            Err(ArchivedError::Category(used))
+        );
+        assert_eq!(
+            check_category(other, true, Some(&stored)),
+            Err(ArchivedError::Category(other))
+        );
     }
 }

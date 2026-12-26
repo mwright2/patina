@@ -1,11 +1,25 @@
 use chrono::NaiveDate;
 use sqlx::{Sqlite, SqliteConnection};
 
-use super::model::{Allocation, Line, NewTransaction, Transaction};
+use super::model::{self, Allocation, ArchivedError, Line, NewTransaction, Transaction};
 use crate::{
-    db,
+    accounts, categories, db,
     kernel::{AccountId, CategoryId, Money, TransactionId, YearMonth},
 };
+
+#[derive(Debug, thiserror::Error)]
+pub enum SaveError {
+    #[error(transparent)]
+    Archived(#[from] ArchivedError),
+    #[error(transparent)]
+    Db(#[from] db::Error),
+}
+
+impl From<sqlx::Error> for SaveError {
+    fn from(err: sqlx::Error) -> Self {
+        SaveError::Db(err.into())
+    }
+}
 
 /// One row per line, with the transaction's columns repeated (0010).
 struct LineRow {
@@ -120,7 +134,9 @@ pub async fn list_in_month(
 pub async fn insert(
     tx: &mut sqlx::Transaction<'_, Sqlite>,
     new: &NewTransaction,
-) -> Result<TransactionId, db::Error> {
+) -> Result<TransactionId, SaveError> {
+    check_references(tx, new.account_id, &new.allocation, None).await?;
+
     let id = sqlx::query_scalar!(
         r#"INSERT INTO transactions (account_id, posted_on, payee, amount)
            VALUES (?, ?, ?, ?)
@@ -141,8 +157,11 @@ pub async fn insert(
 pub async fn update(
     tx: &mut sqlx::Transaction<'_, Sqlite>,
     txn: &Transaction,
-) -> Result<(), db::Error> {
-    let result = sqlx::query!(
+) -> Result<(), SaveError> {
+    let stored = get(tx, txn.id).await?;
+    check_references(tx, txn.account_id, &txn.allocation, Some(&stored)).await?;
+
+    sqlx::query!(
         "UPDATE transactions SET account_id = ?, posted_on = ?, payee = ?, amount = ?
          WHERE id = ?",
         txn.account_id,
@@ -154,10 +173,6 @@ pub async fn update(
     .execute(&mut **tx)
     .await?;
 
-    if result.rows_affected() == 0 {
-        return Err(db::Error::NotFound);
-    }
-
     sqlx::query!(
         "DELETE FROM transaction_lines WHERE transaction_id = ?",
         txn.id
@@ -165,7 +180,8 @@ pub async fn update(
     .execute(&mut **tx)
     .await?;
 
-    insert_lines(tx, txn.id, &txn.allocation).await
+    insert_lines(tx, txn.id, &txn.allocation).await?;
+    Ok(())
 }
 
 /// Deletes a transaction; its lines cascade.
@@ -176,6 +192,23 @@ pub async fn delete(conn: &mut SqliteConnection, id: TransactionId) -> Result<()
 
     if result.rows_affected() == 0 {
         return Err(db::Error::NotFound);
+    }
+    Ok(())
+}
+
+/// Applies the archived rule (0011) to the account and every category.
+async fn check_references(
+    conn: &mut SqliteConnection,
+    account_id: AccountId,
+    allocation: &Allocation,
+    stored: Option<&Transaction>,
+) -> Result<(), SaveError> {
+    let account = accounts::repo::get(conn, account_id).await?;
+    model::check_account(account_id, account.archived, stored)?;
+
+    for id in allocation.lines().iter().filter_map(|l| l.category_id) {
+        let archived = categories::repo::is_archived(conn, id).await?;
+        model::check_category(id, archived, stored)?;
     }
     Ok(())
 }

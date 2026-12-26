@@ -161,6 +161,20 @@ pub async fn get(conn: &mut SqliteConnection, id: CategoryId) -> Result<Category
     .into_category()
 }
 
+/// Whether a category is archived, either itself or through its group (0009).
+pub async fn is_archived(conn: &mut SqliteConnection, id: CategoryId) -> Result<bool, db::Error> {
+    sqlx::query_scalar!(
+        r#"SELECT (c.archived OR g.archived) AS "archived!: bool"
+           FROM categories c
+           JOIN category_groups g ON g.id = c.group_id
+           WHERE c.id = ?"#,
+        id,
+    )
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or(db::Error::NotFound)
+}
+
 pub async fn insert(
     conn: &mut SqliteConnection,
     new: &NewCategory,

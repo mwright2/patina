@@ -4,7 +4,10 @@ use patina::{
     categories::{self, GroupKind, NewCategory, NewCategoryGroup},
     db,
     kernel::{AccountId, CategoryId, Money, Name, TransactionId, YearMonth},
-    transactions::{Allocation, Line, NewTransaction, repo},
+    transactions::{
+        Allocation, ArchivedError, Line, NewTransaction,
+        repo::{self, SaveError},
+    },
 };
 use sqlx::{SqliteConnection, SqlitePool};
 
@@ -159,7 +162,7 @@ async fn update_missing_is_not_found(pool: SqlitePool) {
     let mut txn = repo::get(&mut tx, id).await.unwrap();
     txn.id = TransactionId::new(999);
     let err = repo::update(&mut tx, &txn).await.unwrap_err();
-    assert!(matches!(err, db::Error::NotFound), "{err:?}");
+    assert!(matches!(err, SaveError::Db(db::Error::NotFound)), "{err:?}");
 }
 
 #[sqlx::test]
@@ -187,15 +190,20 @@ async fn delete_removes_the_transaction_and_its_lines(pool: SqlitePool) {
 }
 
 #[sqlx::test]
-async fn insert_with_unknown_category_fails(pool: SqlitePool) {
+async fn insert_with_unknown_references_is_not_found(pool: SqlitePool) {
     let mut tx = db::begin_write(&pool).await.unwrap();
     let s = setup(&mut tx).await;
-    let allocation = Allocation::single(cents(-100), Some(CategoryId::new(999)));
+    let unknown_category = Allocation::single(cents(-100), Some(CategoryId::new(999)));
+    let uncategorized = Allocation::single(cents(-100), None);
 
-    let err = repo::insert(&mut tx, &new_txn(s.checking, date(2026, 10, 3), allocation))
-        .await
-        .unwrap_err();
-    assert!(matches!(err, db::Error::Database(_)), "{err:?}");
+    for (account_id, allocation) in [
+        (s.checking, unknown_category),
+        (AccountId::new(999), uncategorized),
+    ] {
+        let new = new_txn(account_id, date(2026, 10, 3), allocation);
+        let err = repo::insert(&mut tx, &new).await.unwrap_err();
+        assert!(matches!(err, SaveError::Db(db::Error::NotFound)), "{err:?}");
+    }
 }
 
 #[sqlx::test]
@@ -301,4 +309,105 @@ async fn transaction_without_lines_is_corrupt_not_missing(pool: SqlitePool) {
         .await
         .unwrap_err();
     assert!(matches!(err, db::Error::Corrupt(_)), "{err:?}");
+}
+
+async fn archive_account(conn: &mut SqliteConnection, id: AccountId) {
+    let mut account = accounts::repo::get(conn, id).await.unwrap();
+    account.archived = true;
+    accounts::repo::update(conn, &account).await.unwrap();
+}
+
+async fn archive_category(tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>, id: CategoryId) {
+    let mut category = categories::repo::get(tx, id).await.unwrap();
+    category.archived = true;
+    categories::repo::update(tx, &category).await.unwrap();
+}
+
+#[track_caller]
+fn assert_archived(err: SaveError, expected: ArchivedError) {
+    assert!(
+        matches!(err, SaveError::Archived(e) if e == expected),
+        "{err:?}"
+    );
+}
+
+#[sqlx::test]
+async fn insert_rejects_archived_references(pool: SqlitePool) {
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    let s = setup(&mut tx).await;
+    archive_account(&mut tx, s.savings).await;
+    archive_category(&mut tx, s.groceries).await;
+    let on = date(2026, 10, 3);
+
+    let new = new_txn(s.savings, on, Allocation::single(cents(-100), None));
+    let err = repo::insert(&mut tx, &new).await.unwrap_err();
+    assert_archived(err, ArchivedError::Account(s.savings));
+
+    let allocation = Allocation::single(cents(-100), Some(s.groceries));
+    let new = new_txn(s.checking, on, allocation);
+    let err = repo::insert(&mut tx, &new).await.unwrap_err();
+    assert_archived(err, ArchivedError::Category(s.groceries));
+}
+
+#[sqlx::test]
+async fn insert_rejects_categories_of_an_archived_group(pool: SqlitePool) {
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    let s = setup(&mut tx).await;
+    let category = categories::repo::get(&mut tx, s.groceries).await.unwrap();
+    let mut group = categories::repo::get_group(&mut tx, category.group_id)
+        .await
+        .unwrap();
+    group.archived = true;
+    categories::repo::update_group(&mut tx, &group)
+        .await
+        .unwrap();
+
+    let allocation = Allocation::single(cents(-100), Some(s.groceries));
+    let new = new_txn(s.checking, date(2026, 10, 3), allocation);
+    let err = repo::insert(&mut tx, &new).await.unwrap_err();
+    assert_archived(err, ArchivedError::Category(s.groceries));
+}
+
+#[sqlx::test]
+async fn update_keeps_archived_references_already_in_use(pool: SqlitePool) {
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    let s = setup(&mut tx).await;
+    let allocation = Allocation::single(cents(-1_000), Some(s.groceries));
+    let new = new_txn(s.checking, date(2026, 10, 3), allocation);
+    let id = repo::insert(&mut tx, &new).await.unwrap();
+    archive_account(&mut tx, s.checking).await;
+    archive_category(&mut tx, s.groceries).await;
+
+    // Still loads, and can be edited and split without dropping the category.
+    let mut txn = repo::get(&mut tx, id).await.unwrap();
+    txn.payee = "Market".to_owned();
+    let lines = vec![line(-400, Some(s.household)), line(-600, Some(s.groceries))];
+    txn.allocation = Allocation::split(cents(-1_000), lines).unwrap();
+    repo::update(&mut tx, &txn).await.unwrap();
+
+    assert_eq!(repo::get(&mut tx, id).await.unwrap(), txn);
+}
+
+#[sqlx::test]
+async fn update_rejects_newly_picked_archived_references(pool: SqlitePool) {
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    let s = setup(&mut tx).await;
+    let allocation = Allocation::single(cents(-1_000), Some(s.groceries));
+    let new = new_txn(s.checking, date(2026, 10, 3), allocation);
+    let id = repo::insert(&mut tx, &new).await.unwrap();
+    archive_account(&mut tx, s.savings).await;
+    archive_category(&mut tx, s.household).await;
+    let stored = repo::get(&mut tx, id).await.unwrap();
+
+    let mut txn = stored.clone();
+    txn.account_id = s.savings;
+    let err = repo::update(&mut tx, &txn).await.unwrap_err();
+    assert_archived(err, ArchivedError::Account(s.savings));
+
+    let mut txn = stored.clone();
+    txn.allocation = Allocation::single(cents(-1_000), Some(s.household));
+    let err = repo::update(&mut tx, &txn).await.unwrap_err();
+    assert_archived(err, ArchivedError::Category(s.household));
+
+    assert_eq!(repo::get(&mut tx, id).await.unwrap(), stored);
 }
