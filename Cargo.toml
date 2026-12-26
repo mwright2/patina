@@ -13,7 +13,7 @@ overflow-checks = true
 [dependencies]
 anyhow = "1.0.105"
 askama = { version = "0.16.1", default-features = false, features = ["derive", "std"] }
-axum = { version = "0.8.9", default-features = false, features = ["form", "http1", "tokio"] }
+axum = { version = "0.8.9", default-features = false, features = ["form", "http1", "multipart", "query", "tokio"] }
 chrono = { version = "0.4.45", default-features = false, features = ["now", "std"] }
 csv = "1.4.0"
 encoding_rs = "0.8.44"

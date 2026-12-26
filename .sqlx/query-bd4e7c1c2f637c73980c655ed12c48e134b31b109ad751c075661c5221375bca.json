@@ -1,0 +1,21 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT max(posted_on) AS \"latest: NaiveDate\" FROM transactions",
+  "describe": {
+    "columns": [
+      {
+        "name": "latest: NaiveDate",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "bd4e7c1c2f637c73980c655ed12c48e134b31b109ad751c075661c5221375bca"
+}

@@ -41,7 +41,7 @@ pub enum ParseError {
     MissingColumn(&'static str),
     #[error("the file has transactions from more than one account")]
     SeveralAccounts,
-    #[error("{} rows could not be read", .0.len())]
+    #[error("some rows could not be read")]
     BadRows(Vec<RowError>),
     #[error("the file is not valid CSV")]
     Csv(#[from] ::csv::Error),

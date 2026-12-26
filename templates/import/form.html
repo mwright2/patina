@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Import into {{ account.name }}{% endblock %}
+
+{% block main %}
+<h1>Import into {{ account.name }}</h1>
+
+{% if let Some(rejection) = rejection %}
+<div role="alert">
+  <p class="error" id="file-error">Nothing was imported: {{ rejection }}.</p>
+  {% let rows = rejection.bad_rows() %}
+  {% if !rows.is_empty() %}
+  <ul>
+    {% for row in rows.iter().take(MAX_ROWS_SHOWN) %}
+    <li>{{ row }}</li>
+    {% endfor %}
+  </ul>
+  {% if rows.len() > MAX_ROWS_SHOWN %}
+  <p>And {{ rows.len() - MAX_ROWS_SHOWN }} more.</p>
+  {% endif %}
+  {% endif %}
+</div>
+{% endif %}
+
+<p>Transactions that were imported before are skipped, so files may overlap.</p>
+
+<form action="/accounts/{{ account.id }}/import" method="post" enctype="multipart/form-data"
+  hx-post="/accounts/{{ account.id }}/import">
+  <label for="file">CSV file from your bank</label>
+  <input id="file" name="file" type="file" accept=".csv,text/csv" required
+    {% if rejection.is_some() %}aria-invalid="true" aria-describedby="file-error"{% endif %}>
+  <button>Import</button>
+</form>
+{% endblock %}

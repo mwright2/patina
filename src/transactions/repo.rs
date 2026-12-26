@@ -131,6 +131,16 @@ pub async fn list_in_month(
     assemble(rows)
 }
 
+/// The month of the newest transaction, or `None` if there are none.
+pub async fn latest_month(conn: &mut SqliteConnection) -> Result<Option<YearMonth>, db::Error> {
+    let latest =
+        sqlx::query_scalar!(r#"SELECT max(posted_on) AS "latest: NaiveDate" FROM transactions"#)
+            .fetch_one(&mut *conn)
+            .await?;
+
+    Ok(latest.map(YearMonth::of))
+}
+
 pub async fn insert(
     tx: &mut sqlx::Transaction<'_, Sqlite>,
     new: &NewTransaction,

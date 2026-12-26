@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Imported into {{ account.name }}{% endblock %}
+
+{% block main %}
+<h1>Imported into {{ account.name }}</h1>
+
+<p>New transactions: {{ summary.imported.len() }}</p>
+
+{% if !summary.duplicates.is_empty() %}
+<details>
+  <summary>Skipped because they were imported before: {{ summary.duplicates.len() }}</summary>
+  <table>
+    <thead>
+      <tr><th>Line</th><th>Date</th><th>Payee</th><th class="amount">Amount</th></tr>
+    </thead>
+    <tbody>
+      {% for row in summary.duplicates %}
+      <tr>
+        <td>{{ row.line }}</td><td>{{ row.date }}</td><td>{{ row.payee }}</td>
+        <td class="amount">{{ row.amount }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+{% endif %}
+
+<p>
+  {% if let Some(month) = month %}
+  <a href="/transactions?month={{ month }}">View transactions</a> or
+  {% endif %}
+  <a href="/accounts/{{ account.id }}/import">import another file</a>
+</p>
+{% endblock %}

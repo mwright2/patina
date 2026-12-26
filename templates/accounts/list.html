@@ -10,11 +10,14 @@
 {% else %}
 <table>
   <thead>
-    <tr><th>Name</th><th>Kind</th></tr>
+    <tr><th>Name</th><th>Kind</th><th></th></tr>
   </thead>
   <tbody>
     {% for account in accounts %}
-    <tr><td>{{ account.name }}</td><td>{{ account.kind.label() }}</td></tr>
+    <tr>
+      <td>{{ account.name }}</td><td>{{ account.kind.label() }}</td>
+      <td><a href="/accounts/{{ account.id }}/import">Import</a></td>
+    </tr>
     {% endfor %}
   </tbody>
 </table>

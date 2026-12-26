@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Transactions{% endblock %}
+
+{% block main %}
+{% if let Some(month) = month %}
+<h1>{{ month.first_day().format("%B %Y") }}</h1>
+
+<nav class="months" aria-label="Months">
+  <a href="/transactions?month={{ month.prev() }}">Previous month</a>
+  <a href="/transactions?month={{ month.next() }}">Next month</a>
+</nav>
+
+{% if rows.is_empty() %}
+<p>No transactions this month.</p>
+{% else %}
+<table>
+  <thead>
+    <tr><th>Date</th><th>Payee</th><th>Account</th><th class="amount">Amount</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.date.format("%b %-d") }}</td><td>{{ row.payee }}</td><td>{{ row.account }}</td>
+      <td class="amount{% if row.amount > Money::ZERO %} money-in{% endif %}">{{ row.amount }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% else %}
+<h1>Transactions</h1>
+<p>No transactions yet. <a href="/accounts">Choose an account</a> to import a bank file.</p>
+{% endif %}
+{% endblock %}

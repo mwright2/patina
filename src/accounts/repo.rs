@@ -69,6 +69,21 @@ pub async fn list_active(conn: &mut SqliteConnection) -> Result<Vec<Account>, db
     .collect()
 }
 
+/// Every account, including archived ones.
+pub async fn list_all(conn: &mut SqliteConnection) -> Result<Vec<Account>, db::Error> {
+    sqlx::query_as!(
+        AccountRow,
+        r#"SELECT id AS "id: AccountId", name, kind, archived AS "archived: bool"
+           FROM accounts
+           ORDER BY name"#,
+    )
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .map(AccountRow::into_account)
+    .collect()
+}
+
 pub async fn update(conn: &mut SqliteConnection, account: &Account) -> Result<(), db::Error> {
     let result = sqlx::query!(
         "UPDATE accounts SET name = ?, kind = ?, archived = ? WHERE id = ?",

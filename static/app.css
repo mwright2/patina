@@ -31,6 +31,14 @@ th, td {
   text-align: left;
 }
 
+th.amount, td.amount { text-align: right; font-variant-numeric: tabular-nums; }
+
+.money-in { color: var(--accent); }
+
+nav { display: flex; gap: 1rem; }
+
+.months { justify-content: space-between; margin-bottom: 1rem; }
+
 form { display: grid; gap: 0.25rem; max-width: 24rem; }
 
 input, select, button { padding: 0.5rem; font: inherit; }
