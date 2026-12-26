@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Categories{% endblock %}
+
+{% block main %}
+<h1>Categories</h1>
+
+{% if groups.is_empty() %}
+<p>No categories yet. Start with a set of common ones, which you can rename, move or archive,
+  or add your own below.</p>
+<form action="/categories/starter" method="post" hx-post="/categories/starter">
+  <button>Add the starter set</button>
+</form>
+{% else %}
+<p>Choose a name to rename, move or archive it.</p>
+<table>
+  <thead>
+    <tr><th>Group</th><th>Kind</th><th>Categories</th></tr>
+  </thead>
+  <tbody>
+    {% for entry in groups if !entry.group.archived %}
+    <tr>
+      <td><a href="/category-groups/{{ entry.group.id }}">{{ entry.group.name }}</a></td>
+      <td>{{ entry.group.kind.label() }}</td>
+      <td>
+        <ul class="inline">
+          {% for category in entry.choices(None) %}
+          <li><a href="/categories/{{ category.id }}">{{ category.name }}</a></li>
+          {% endfor %}
+        </ul>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% if any_archived %}
+<details>
+  <summary>Archived</summary>
+  <ul>
+    {% for entry in groups %}
+    {% if entry.group.archived %}
+    <li><a href="/category-groups/{{ entry.group.id }}">{{ entry.group.name }}</a>, with its categories</li>
+    {% endif %}
+    {% for category in entry.categories if category.archived %}
+    <li><a href="/categories/{{ category.id }}">{{ category.name }}</a>, in {{ entry.group.name }}</li>
+    {% endfor %}
+    {% endfor %}
+  </ul>
+</details>
+{% endif %}
+
+<h2>Add a category</h2>
+{% let form = forms.category %}
+{% let errors = forms.category_errors %}
+<form action="/categories" method="post" hx-post="/categories">
+  <label for="category-name">Name</label>
+  <input id="category-name" name="name" value="{{ form.name }}" required autocomplete="off"
+    {% if errors.name.is_some() %}aria-invalid="true" aria-describedby="category-name-error"{% endif %}>
+  {% if let Some(message) = errors.name %}
+  <p class="error" id="category-name-error">{{ message }}</p>
+  {% endif %}
+
+  <label for="category-group">Group</label>
+  <select id="category-group" name="group" required
+    {% if errors.group.is_some() %}aria-invalid="true" aria-describedby="category-group-error"{% endif %}>
+    <option value="">Choose...</option>
+    {% for entry in groups if !entry.group.archived %}
+    <option value="{{ entry.group.id }}"{% if form.chose(*entry.group.id) %} selected{% endif %}>{{ entry.group.name }}</option>
+    {% endfor %}
+  </select>
+  {% if let Some(message) = errors.group %}
+  <p class="error" id="category-group-error">{{ message }}</p>
+  {% endif %}
+
+  <button>Add category</button>
+</form>
+{% endif %}
+
+<h2>Add a group</h2>
+{% let form = forms.group %}
+{% let errors = forms.group_errors %}
+<form action="/category-groups" method="post" hx-post="/category-groups">
+  <label for="group-name">Name</label>
+  <input id="group-name" name="name" value="{{ form.name }}" required autocomplete="off"
+    {% if errors.name.is_some() %}aria-invalid="true" aria-describedby="group-name-error"{% endif %}>
+  {% if let Some(message) = errors.name %}
+  <p class="error" id="group-name-error">{{ message }}</p>
+  {% endif %}
+
+  <label for="group-kind">Kind (can't be changed later)</label>
+  <select id="group-kind" name="kind" required
+    {% if errors.kind.is_some() %}aria-invalid="true" aria-describedby="group-kind-error"{% endif %}>
+    <option value="">Choose...</option>
+    {% for kind in GroupKind::ALL %}
+    <option value="{{ kind.as_str() }}"{% if form.kind == kind.as_str() %} selected{% endif %}>{{ kind.label() }}</option>
+    {% endfor %}
+  </select>
+  {% if let Some(message) = errors.kind %}
+  <p class="error" id="group-kind-error">{{ message }}</p>
+  {% endif %}
+
+  <button>Add group</button>
+</form>
+{% endblock %}

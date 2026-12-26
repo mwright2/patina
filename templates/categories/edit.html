@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ category.name }}{% endblock %}
+
+{% block main %}
+<h1>Edit {{ category.name }}</h1>
+
+{# Not hx-post: saving goes to another page, and htmx would keep this one's address (0017). #}
+<form action="/categories/{{ category.id }}" method="post">
+  <label for="name">Name</label>
+  <input id="name" name="name" value="{{ form.name }}" required autocomplete="off"
+    {% if errors.name.is_some() %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+  {% if let Some(message) = errors.name %}
+  <p class="error" id="name-error">{{ message }}</p>
+  {% endif %}
+
+  <label for="group">Group</label>
+  <select id="group" name="group" required
+    {% if errors.group.is_some() %}aria-invalid="true" aria-describedby="group-error"{% endif %}>
+    {% for group in groups %}
+    <option value="{{ group.id }}"{% if form.chose(*group.id) %} selected{% endif %}>
+      {{ group.name }}{% if group.archived %} (archived){% endif %}</option>
+    {% endfor %}
+  </select>
+  {% if let Some(message) = errors.group %}
+  <p class="error" id="group-error">{{ message }}</p>
+  {% endif %}
+
+  <label><input type="checkbox" name="archived"{% if form.archived.is_some() %} checked{% endif %}> Archived</label>
+  <p>An archived category stays on the transactions that have it, but can't be chosen for others.</p>
+
+  <button>Save</button>
+</form>
+<p><a href="/categories">Cancel</a></p>
+{% endblock %}

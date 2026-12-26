@@ -22,6 +22,15 @@ impl GroupKind {
             GroupKind::Transfer => "transfer",
         }
     }
+
+    /// The name shown to the user. Unlike `as_str`, it is free to change.
+    pub const fn label(self) -> &'static str {
+        match self {
+            GroupKind::Income => "Income",
+            GroupKind::Expense => "Expense",
+            GroupKind::Transfer => "Transfer",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,6 +87,30 @@ pub struct Category {
     pub group_id: CategoryGroupId,
     pub name: Name,
     pub archived: bool,
+}
+
+/// A group and everything in it, including what is archived.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroupWithCategories {
+    pub group: CategoryGroup,
+    pub categories: Vec<Category>,
+}
+
+impl GroupWithCategories {
+    /// What a picker offers from this group: the active categories, and the
+    /// one already chosen even if it is archived (0011).
+    pub fn choices(&self, chosen: Option<CategoryId>) -> Vec<&Category> {
+        self.categories
+            .iter()
+            .filter(|category| !self.is_archived(category) || chosen == Some(category.id))
+            .collect()
+    }
+
+    /// Whether one of this group's categories is archived, itself or through
+    /// the group (0009).
+    pub fn is_archived(&self, category: &Category) -> bool {
+        self.group.archived || category.archived
+    }
 }
 
 // A category's kind is its group's kind, and it never changes (0005, 0009).
@@ -139,5 +172,35 @@ mod tests {
             err.to_string(),
             "category kind cannot change from expense to income"
         );
+    }
+
+    #[test]
+    fn choices_are_active_or_already_chosen() {
+        let category = |id, archived| Category {
+            id: CategoryId::new(id),
+            group_id: CategoryGroupId::new(1),
+            name: Name::new("Some category").unwrap(),
+            archived,
+        };
+        let mut food = GroupWithCategories {
+            group: CategoryGroup {
+                id: CategoryGroupId::new(1),
+                name: Name::new("Food").unwrap(),
+                kind: GroupKind::Expense,
+                archived: false,
+            },
+            categories: vec![category(1, false), category(2, true), category(3, true)],
+        };
+        let ids = |group: &GroupWithCategories, chosen: Option<i64>| -> Vec<i64> {
+            let choices = group.choices(chosen.map(CategoryId::new));
+            choices.iter().map(|category| category.id.get()).collect()
+        };
+
+        assert_eq!(ids(&food, None), [1]);
+        assert_eq!(ids(&food, Some(2)), [1, 2]);
+
+        food.group.archived = true;
+        assert!(ids(&food, None).is_empty());
+        assert_eq!(ids(&food, Some(1)), [1]);
     }
 }

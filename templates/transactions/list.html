@@ -6,6 +6,10 @@
 {% if let Some(month) = month %}
 <h1>{{ month.first_day().format("%B %Y") }}</h1>
 
+{% if let Some(problem) = problem %}
+<p class="error" role="alert">{{ problem }}</p>
+{% endif %}
+
 <nav class="months" aria-label="Months">
   <a href="/transactions?month={{ month.prev() }}">Previous month</a>
   <a href="/transactions?month={{ month.next() }}">Next month</a>
@@ -14,14 +18,45 @@
 {% if rows.is_empty() %}
 <p>No transactions this month.</p>
 {% else %}
+{% if groups.is_empty() %}
+<p>To categorize these, <a href="/categories">set up your categories</a> first.</p>
+{% endif %}
 <table>
   <thead>
-    <tr><th>Date</th><th>Payee</th><th>Account</th><th class="amount">Amount</th></tr>
+    <tr><th>Date</th><th>Payee</th><th>Account</th><th>Category</th><th class="amount">Amount</th></tr>
   </thead>
   <tbody>
     {% for row in rows %}
-    <tr>
+    <tr id="transaction-{{ row.id }}">
       <td>{{ row.date.format("%b %-d") }}</td><td>{{ row.payee }}</td><td>{{ row.account }}</td>
+      <td>
+        {% if row.is_split %}
+        Split
+        {% else if !groups.is_empty() %}
+        {# htmx saves every change, one at a time. The picker already shows it, so nothing is
+           swapped unless it fails. Then the whole page is replaced. #}
+        <form class="category" action="/transactions/{{ row.id }}/category" method="post"
+          hx-post="/transactions/{{ row.id }}/category" hx-trigger="change"
+          hx-sync="this:queue last" hx-swap="none"
+          hx-status:4xx="swap:outerHTML" hx-status:5xx="swap:outerHTML">
+          <select name="category" aria-label="Category of {{ row.payee }}">
+            <option value="">Uncategorized</option>
+            {%- for entry in groups %}
+            {%- let choices = entry.choices(*row.category_id) %}
+            {%- if !choices.is_empty() %}
+            <optgroup label="{{ entry.group.name }}">
+              {%- for category in choices %}
+              <option value="{{ category.id }}"{% if row.category_id == Some(*category.id) %} selected{% endif %}>
+                {{- category.name }}{% if entry.is_archived(category) %} (archived){% endif %}</option>
+              {%- endfor %}
+            </optgroup>
+            {%- endif %}
+            {%- endfor %}
+          </select>
+          <noscript><button>Save</button></noscript>
+        </form>
+        {% endif %}
+      </td>
       <td class="amount{% if row.amount > Money::ZERO %} money-in{% endif %}">{{ row.amount }}</td>
     </tr>
     {% endfor %}

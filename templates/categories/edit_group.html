@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ group.name }}{% endblock %}
+
+{% block main %}
+<h1>Edit {{ group.name }}</h1>
+<p>Kind: {{ group.kind.label() }}</p>
+
+{# Not hx-post: saving goes to another page, and htmx would keep this one's address (0017). #}
+<form action="/category-groups/{{ group.id }}" method="post">
+  <label for="name">Name</label>
+  <input id="name" name="name" value="{{ form.name }}" required autocomplete="off"
+    {% if errors.name.is_some() %}aria-invalid="true" aria-describedby="name-error"{% endif %}>
+  {% if let Some(message) = errors.name %}
+  <p class="error" id="name-error">{{ message }}</p>
+  {% endif %}
+
+  <label><input type="checkbox" name="archived"{% if form.archived.is_some() %} checked{% endif %}> Archived</label>
+  <p>Archiving a group hides its categories too, until you clear this again.</p>
+
+  <button>Save</button>
+</form>
+<p><a href="/categories">Cancel</a></p>
+{% endblock %}

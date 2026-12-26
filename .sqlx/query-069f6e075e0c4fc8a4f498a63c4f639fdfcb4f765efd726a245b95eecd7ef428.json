@@ -1,38 +1,38 @@
 {
   "db_name": "SQLite",
-  "query": "SELECT id AS \"id: CategoryGroupId\", name, kind, archived AS \"archived: bool\"\n           FROM category_groups\n           WHERE archived = 0\n           ORDER BY name",
+  "query": "SELECT id AS \"id: CategoryId\", group_id AS \"group_id: CategoryGroupId\",\n                  name, archived AS \"archived: bool\"\n           FROM categories\n           ORDER BY name",
   "describe": {
     "columns": [
       {
-        "name": "id: CategoryGroupId",
+        "name": "id: CategoryId",
         "ordinal": 0,
         "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "category_groups",
+            "table": "categories",
             "name": "id"
           }
         }
       },
       {
-        "name": "name",
+        "name": "group_id: CategoryGroupId",
         "ordinal": 1,
-        "type_info": "Text",
+        "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "category_groups",
-            "name": "name"
+            "table": "categories",
+            "name": "group_id"
           }
         }
       },
       {
-        "name": "kind",
+        "name": "name",
         "ordinal": 2,
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "category_groups",
-            "name": "kind"
+            "table": "categories",
+            "name": "name"
           }
         }
       },
@@ -42,7 +42,7 @@
         "type_info": "Integer",
         "origin": {
           "Table": {
-            "table": "category_groups",
+            "table": "categories",
             "name": "archived"
           }
         }
@@ -58,5 +58,5 @@
       false
     ]
   },
-  "hash": "f9c671a2f2578e2dfb2027b6f1bcb26c1563b259a6e26d684452e86a5007ef26"
+  "hash": "069f6e075e0c4fc8a4f498a63c4f639fdfcb4f765efd726a245b95eecd7ef428"
 }

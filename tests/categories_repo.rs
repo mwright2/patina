@@ -167,37 +167,53 @@ async fn group_kind_cannot_change(pool: SqlitePool) {
 }
 
 #[sqlx::test]
-async fn list_active_skips_archived_categories_and_groups(pool: SqlitePool) {
+async fn list_all_puts_sorted_categories_in_sorted_groups(pool: SqlitePool) {
     let mut conn = pool.acquire().await.unwrap();
-    let food = add_group(&mut conn, "Food", GroupKind::Expense).await;
     let old = add_group(&mut conn, "Old", GroupKind::Expense).await;
+    let food = add_group(&mut conn, "Food", GroupKind::Expense).await;
+    add_group(&mut conn, "Empty", GroupKind::Income).await;
     add_category(&mut conn, food, "restaurants").await;
     add_category(&mut conn, food, "Groceries").await;
-    add_category(&mut conn, food, "Archived").await;
-    add_category(&mut conn, old, "In Archived Group").await;
+    add_category(&mut conn, old, "Fax Machine").await;
+    // Archived ones are included.
     sqlx::raw_sql(
-        "UPDATE categories SET archived = 1 WHERE name = 'Archived';
+        "UPDATE categories SET archived = 1 WHERE name = 'Groceries';
          UPDATE category_groups SET archived = 1 WHERE name = 'Old';",
     )
     .execute(&mut *conn)
     .await
     .unwrap();
 
-    let names: Vec<String> = repo::list_active(&mut conn)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|c| c.name.to_string())
+    let all = repo::list_all(&mut conn).await.unwrap();
+    let found: Vec<(&str, Vec<&str>)> = all
+        .iter()
+        .map(|entry| {
+            let names = entry.categories.iter().map(|c| c.name.as_str()).collect();
+            (entry.group.name.as_str(), names)
+        })
         .collect();
-    assert_eq!(names, ["Groceries", "restaurants"]);
+    assert_eq!(
+        found,
+        [
+            ("Empty", vec![]),
+            ("Food", vec!["Groceries", "restaurants"]),
+            ("Old", vec!["Fax Machine"]),
+        ]
+    );
+}
 
-    let groups: Vec<String> = repo::list_active_groups(&mut conn)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|g| g.name.to_string())
-        .collect();
-    assert_eq!(groups, ["Food"]);
+#[sqlx::test]
+async fn starter_set_is_added_only_when_there_are_no_groups(pool: SqlitePool) {
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    repo::insert_starter_set(&mut tx).await.unwrap();
+    let first = repo::list_all(&mut tx).await.unwrap();
+    assert!(first.iter().all(|entry| !entry.categories.is_empty()));
+    for kind in GroupKind::ALL {
+        assert!(first.iter().any(|entry| entry.group.kind == kind), "{kind}");
+    }
+
+    repo::insert_starter_set(&mut tx).await.unwrap();
+    assert_eq!(repo::list_all(&mut tx).await.unwrap(), first);
 }
 
 #[sqlx::test]

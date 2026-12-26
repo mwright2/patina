@@ -1,7 +1,10 @@
 mod common;
 
-use axum::http::StatusCode;
-use common::get;
+use axum::{
+    body::Body,
+    http::{Response, StatusCode, header},
+};
+use common::{get, read, request, send};
 use sqlx::SqlitePool;
 
 /// Two accounts, one of them archived, with transactions in two months.
@@ -62,4 +65,124 @@ async fn a_bad_month_is_not_found(pool: SqlitePool) {
         let (status, _) = get(&pool, &format!("/transactions?month={month}")).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{month:?}");
     }
+}
+
+/// Two active categories and an archived one.
+async fn add_categories(pool: &SqlitePool) {
+    sqlx::raw_sql(
+        "INSERT INTO category_groups (id, name, kind) VALUES (1, 'Food', 'expense');
+         INSERT INTO categories (id, group_id, name, archived) VALUES
+             (1, 1, 'Groceries', 0), (2, 1, 'Restaurants', 0), (3, 1, 'Takeout', 1);",
+    )
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+async fn categorize(pool: &SqlitePool, id: i64, category: &str) -> Response<Body> {
+    let request = request("POST", &format!("/transactions/{id}/category"))
+        .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .header("sec-fetch-site", "same-origin")
+        .body(Body::from(format!("category={category}")))
+        .unwrap();
+    send(pool, request).await
+}
+
+/// The categories of a transaction's lines, in order.
+async fn categories_of(pool: &SqlitePool, id: i64) -> Vec<Option<i64>> {
+    sqlx::query_scalar(
+        "SELECT category_id FROM transaction_lines WHERE transaction_id = ? ORDER BY position",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await
+    .unwrap()
+}
+
+#[sqlx::test]
+async fn without_categories_it_points_to_setting_them_up(pool: SqlitePool) {
+    add_transactions(&pool).await;
+    let (_, body) = get(&pool, "/transactions").await;
+    assert!(body.contains("set up your categories"), "{body}");
+    assert!(!body.contains("<select"), "{body}");
+}
+
+#[sqlx::test]
+async fn categorizing_saves_and_returns_to_the_transaction(pool: SqlitePool) {
+    add_transactions(&pool).await;
+    add_categories(&pool).await;
+
+    let response = categorize(&pool, 1, "2").await;
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert_eq!(
+        response.headers()[header::LOCATION],
+        "/transactions?month=2026-11#transaction-1"
+    );
+    assert_eq!(categories_of(&pool, 1).await, [Some(2)]);
+    let (_, body) = get(&pool, "/transactions?month=2026-11").await;
+    assert!(
+        body.contains(r#"<option value="2" selected>Restaurants"#),
+        "{body}"
+    );
+
+    categorize(&pool, 1, "").await;
+    assert_eq!(categories_of(&pool, 1).await, [None]);
+}
+
+#[sqlx::test]
+async fn an_archived_category_is_offered_only_where_it_is_used(pool: SqlitePool) {
+    add_transactions(&pool).await;
+    add_categories(&pool).await;
+    let (_, body) = get(&pool, "/transactions?month=2026-11").await;
+    assert!(!body.contains("Takeout"), "{body}");
+
+    // From a page that was open when the category was archived.
+    let (status, body) = read(categorize(&pool, 1, "3").await).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body.contains("That category is archived."), "{body}");
+    assert!(body.contains("GROCER"), "{body}");
+    assert_eq!(categories_of(&pool, 1).await, [None]);
+
+    sqlx::raw_sql("UPDATE transaction_lines SET category_id = 3 WHERE transaction_id = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, body) = get(&pool, "/transactions?month=2026-11").await;
+    assert!(
+        body.contains(r#"<option value="3" selected>Takeout (archived)"#),
+        "{body}"
+    );
+}
+
+#[sqlx::test]
+async fn a_split_transaction_keeps_its_lines(pool: SqlitePool) {
+    add_transactions(&pool).await;
+    add_categories(&pool).await;
+    sqlx::raw_sql(
+        "UPDATE transaction_lines SET amount = -4000, category_id = 1 WHERE transaction_id = 1;
+         INSERT INTO transaction_lines (transaction_id, position, amount) VALUES (1, 1, -250);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (_, body) = get(&pool, "/transactions?month=2026-11").await;
+    assert!(body.contains("Split"), "{body}");
+    assert!(!body.contains("<select"), "{body}");
+
+    let (status, body) = read(categorize(&pool, 1, "2").await).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body.contains("That transaction is split"), "{body}");
+    assert_eq!(categories_of(&pool, 1).await, [Some(1), None]);
+}
+
+#[sqlx::test]
+async fn categorizing_with_an_unknown_id_is_not_found(pool: SqlitePool) {
+    add_transactions(&pool).await;
+    add_categories(&pool).await;
+    for (id, category) in [(999, "1"), (1, "999"), (1, "food")] {
+        let response = categorize(&pool, id, category).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{id} {category}");
+    }
+    assert_eq!(categories_of(&pool, 1).await, [None]);
 }

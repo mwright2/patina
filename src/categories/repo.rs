@@ -1,7 +1,11 @@
 use sqlx::{Sqlite, SqliteConnection, Transaction};
 
-use super::model::{
-    self, Category, CategoryGroup, GroupKind, KindChangeError, NewCategory, NewCategoryGroup,
+use super::{
+    model::{
+        self, Category, CategoryGroup, GroupKind, GroupWithCategories, KindChangeError,
+        NewCategory, NewCategoryGroup,
+    },
+    starter,
 };
 use crate::{
     db,
@@ -97,14 +101,45 @@ pub async fn insert_group(
     Ok(id)
 }
 
-pub async fn list_active_groups(
-    conn: &mut SqliteConnection,
-) -> Result<Vec<CategoryGroup>, db::Error> {
+/// Every group with its categories, including archived ones, sorted by name.
+pub async fn list_all(conn: &mut SqliteConnection) -> Result<Vec<GroupWithCategories>, db::Error> {
+    // Categories are read first, so that every category's group is there.
+    let categories = list_categories(conn).await?;
+    let groups = list_groups(conn).await?;
+
+    Ok(groups
+        .into_iter()
+        .map(|group| GroupWithCategories {
+            categories: categories
+                .iter()
+                .filter(|category| category.group_id == group.id)
+                .cloned()
+                .collect(),
+            group,
+        })
+        .collect())
+}
+
+/// Adds the starter set, unless there are any groups already.
+pub async fn insert_starter_set(tx: &mut Transaction<'_, Sqlite>) -> Result<(), db::Error> {
+    if !list_groups(tx).await?.is_empty() {
+        return Ok(());
+    }
+
+    for (group, names) in starter::groups() {
+        let group_id = insert_group(tx, &group).await?;
+        for name in names {
+            insert(tx, &NewCategory { group_id, name }).await?;
+        }
+    }
+    Ok(())
+}
+
+async fn list_groups(conn: &mut SqliteConnection) -> Result<Vec<CategoryGroup>, db::Error> {
     sqlx::query_as!(
         GroupRow,
         r#"SELECT id AS "id: CategoryGroupId", name, kind, archived AS "archived: bool"
            FROM category_groups
-           WHERE archived = 0
            ORDER BY name"#,
     )
     .fetch_all(&mut *conn)
@@ -191,16 +226,13 @@ pub async fn insert(
     Ok(id)
 }
 
-/// Active categories in active groups, sorted by name.
-pub async fn list_active(conn: &mut SqliteConnection) -> Result<Vec<Category>, db::Error> {
+async fn list_categories(conn: &mut SqliteConnection) -> Result<Vec<Category>, db::Error> {
     sqlx::query_as!(
         CategoryRow,
-        r#"SELECT c.id AS "id: CategoryId", c.group_id AS "group_id: CategoryGroupId",
-                  c.name, c.archived AS "archived: bool"
-           FROM categories c
-           JOIN category_groups g ON g.id = c.group_id
-           WHERE c.archived = 0 AND g.archived = 0
-           ORDER BY c.name"#,
+        r#"SELECT id AS "id: CategoryId", group_id AS "group_id: CategoryGroupId",
+                  name, archived AS "archived: bool"
+           FROM categories
+           ORDER BY name"#,
     )
     .fetch_all(&mut *conn)
     .await?
