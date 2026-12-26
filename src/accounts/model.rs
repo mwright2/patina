@@ -27,7 +27,7 @@ impl AccountKind {
         }
     }
 
-    /// The name shown to the user. Unlinke `as_str`, it is free to change
+    /// The name shown to the user. Unlike `as_str`, it is free to change
     pub const fn label(self) -> &'static str {
         match self {
             AccountKind::Checking => "Checking",

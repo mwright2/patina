@@ -40,6 +40,7 @@ async fn internal_errors_hide_the_details(pool: SqlitePool) {
 async fn static_files_are_served_with_their_type(pool: SqlitePool) {
     for (uri, content_type) in [
         ("/static/app.css", "text/css"),
+        ("/static/icon.svg", "image/svg+xml"),
         ("/static/htmx.min.js", "text/javascript"),
     ] {
         let request = request("GET", uri).body(Body::empty()).unwrap();

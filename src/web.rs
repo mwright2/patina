@@ -23,6 +23,7 @@ use crate::accounts;
 pub use error::{Error, render};
 
 const CSS: &str = include_str!("../static/app.css");
+const ICON_COIN_P: &str = include_str!("../static/icon.svg");
 const HTMX: &str = include_str!("../static/htmx.min.js");
 
 /// Everything comes from this server, and nothing may frame it.
@@ -41,6 +42,10 @@ pub fn router(state: AppState) -> Router {
         .route("/", get(|| async { Redirect::to("/accounts") }))
         .merge(accounts::routes::router())
         .route("/static/app.css", get(|| async { asset("text/css", CSS) }))
+        .route(
+            "/static/icon.svg",
+            get(|| async { asset("image/svg+xml", ICON_COIN_P) }),
+        )
         .route(
             "/static/htmx.min.js",
             get(|| async { asset("text/javascript", HTMX) }),

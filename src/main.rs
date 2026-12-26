@@ -18,7 +18,7 @@ async fn main() -> ExitCode {
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            eprint!("Patina stopped: {err:#}");
+            eprintln!("Patina stopped: {err:#}");
             ExitCode::FAILURE
         }
     }
