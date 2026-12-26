@@ -8,6 +8,7 @@
 *.sqlite
 *.ofx
 *.qfx
+*.qbo
 *.csv
 !/tests/fixtures/*.csv
 !/tests/fixtures/*.ofx
