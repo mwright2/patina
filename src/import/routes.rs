@@ -8,16 +8,19 @@ use axum::{
     routing::get,
 };
 
+use chrono::{Local, NaiveDate, NaiveDateTime};
+
 use super::{
     file::{self, ParseError, RowError},
-    model::{Import, ImportSummary, Statement},
+    model::{Import, ImportSummary, Statement, StatementBalance},
     repo::{self, ImportError},
 };
 
 use crate::{
     accounts::{self, Account},
+    balances::{self, Current},
     db,
-    kernel::{AccountId, ImportId, YearMonth},
+    kernel::{AccountId, ImportId, Money, YearMonth},
     transactions::repo::SaveError,
     web::{AppState, Error, render},
 };
@@ -85,6 +88,11 @@ struct ResultPage {
     summary: ImportSummary,
     /// The newest month in the file.
     month: Option<YearMonth>,
+    /// The balance in the file.
+    balance: Option<StatementBalance>,
+    /// The account's balance now.
+    current: Option<Current>,
+    today: NaiveDate,
 }
 
 #[derive(Template)]
@@ -98,6 +106,7 @@ struct ListPage {
 struct UndoPage {
     import: Import,
     changed: i64,
+    balance: Option<(NaiveDateTime, Money)>,
 }
 
 /// What the form sent, once the file has been read.
@@ -127,10 +136,16 @@ async fn upload(
         Ok(upload) => match save(&state, account.id, &upload).await {
             Ok(summary) => {
                 let newest = upload.statement.rows().iter().map(|row| row.date).max();
+                let mut tx = state.pool.begin().await?;
+                let ledger = balances::repo::load(&mut tx).await?.remove(&account.id);
+                drop(tx);
                 let page = render(&ResultPage {
                     account,
                     summary,
                     month: newest.map(YearMonth::of),
+                    balance: upload.statement.balance(),
+                    current: ledger.and_then(|ledger| ledger.current()),
+                    today: Local::now().date_naive(),
                 })?;
                 return Ok(page.into_response());
             }
@@ -198,7 +213,12 @@ async fn confirm_undo(
     let mut conn = state.pool.acquire().await?;
     let import = repo::get(&mut conn, id).await?;
     let changed = repo::count_changed(&mut conn, id).await?;
-    render(&UndoPage { import, changed })
+    let balance = balances::repo::of_import(&mut conn, id).await?;
+    render(&UndoPage {
+        import,
+        changed,
+        balance,
+    })
 }
 
 async fn undo(State(state): State<AppState>, Path(id): Path<i64>) -> Result<Redirect, Error> {

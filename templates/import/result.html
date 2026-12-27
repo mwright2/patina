@@ -16,6 +16,16 @@
   <a href="/uncategorized">Categorize them</a></p>
 {% endif %}
 
+{% if let Some(balance) = balance %}
+<p>{% if summary.saved_balance %}Balance saved{% else %}Balance saved before{% endif %}: {{ balance.amount }} on {{ balance.as_of.format("%b %-d, %Y") }}</p>
+{% else %}
+<p>No balance was found in this file. You can <a href="/accounts/{{ account.id }}/balances">type one</a>.</p>
+{% endif %}
+{% if let Some(current) = current %}
+<p><a href="/accounts/{{ account.id }}/balances">Balance now</a>: <strong>{{ current.amount }}</strong>.
+  {% include "balances/basis.html" %}</p>
+{% endif %}
+
 {% if !summary.duplicates.is_empty() %}
 <details>
   <summary>Skipped because they were imported before: {{ summary.duplicates.len() }}</summary>

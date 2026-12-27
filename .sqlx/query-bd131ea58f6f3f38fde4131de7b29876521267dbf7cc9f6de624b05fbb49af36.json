@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM account_balances WHERE import_id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": []
+  },
+  "hash": "bd131ea58f6f3f38fde4131de7b29876521267dbf7cc9f6de624b05fbb49af36"
+}

@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Balance of {{ account.name }}{% endblock %}
+
+{% block main %}
+<h1>Balance of {{ account.name }}{% if account.archived %} (archived){% endif %}</h1>
+
+{% if let Some(current) = current %}
+<p><strong>{{ current.amount }}</strong></p>
+<p>{% include "balances/basis.html" %}</p>
+<p>Pending transactions aren't included.</p>
+{% else %}
+<p>No balance yet. Import a QFX, QBO or OFX file, which has one in it, or type one below.</p>
+{% endif %}
+
+{% if !rows.is_empty() %}
+<h2>Saved balances</h2>
+<table>
+  <thead>
+    <tr><th>Date</th><th>From</th><th>Compared with the one before</th><th></th><th class="amount">Balance</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td>{{ row.balance.as_of.format("%b %-d, %Y %H:%M") }}</td>
+      <td>{% if row.balance.import_id.is_some() %}Bank file{% else %}Typed{% endif %}</td>
+      <td>
+        {%- if let Some(check) = row.check -%}
+        {%- if check.is_ok() %}{{ check.describe() }}{% else %}<strong class="over">{{ check.describe() }}</strong>{% endif -%}
+        {%- endif -%}
+      </td>
+      <td>
+        {%- if let Some(import_id) = row.balance.import_id -%}
+        <a href="/imports/{{ import_id }}/undo">Undo import</a>
+        {%- else -%}
+        <form action="/accounts/{{ account.id }}/balances/{{ row.balance.id }}/delete" method="post">
+          <button class="link" aria-label="Remove the balance of {{ row.balance.as_of.date() }}">Remove</button>
+        </form>
+        {%- endif -%}
+      </td>
+      <td class="amount">{{ row.balance.amount }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p>If one isn't as expected, a transaction between the two dates is missing, doubled or in the wrong
+  account. Importing a file that covers those dates often fixes it.</p>
+{% endif %}
+
+{% if !account.archived %}
+<h2>Type a balance</h2>
+<form action="/accounts/{{ account.id }}/balances" method="post">
+  <label for="date">Date</label>
+  <input id="date" name="date" type="date" value="{{ form.date }}" max="{{ today }}" required
+    aria-describedby="date-help{% if errors.date.is_some() %} date-error{% endif %}"
+    {% if errors.date.is_some() %}aria-invalid="true"{% endif %}>
+  <small id="date-help">Today is for the balance right now. An earlier date is for the end of that day,
+    as on a statement.</small>
+  {% if let Some(message) = errors.date %}
+  <p class="error" id="date-error">{{ message }}</p>
+  {% endif %}
+
+  <label for="amount">Balance</label>
+  <input id="amount" name="amount" value="{{ form.amount }}" inputmode="decimal" required autocomplete="off"
+    aria-describedby="amount-help{% if errors.amount.is_some() %} amount-error{% endif %}"
+    {% if errors.amount.is_some() %}aria-invalid="true"{% endif %}>
+  <small id="amount-help">Without pending transactions. What you owe, such as on a credit card, is negative.</small>
+  {% if let Some(message) = errors.amount %}
+  <p class="error" id="amount-error">{{ message }}</p>
+  {% endif %}
+
+  <button>Save balance</button>
+</form>
+{% endif %}
+<p><a href="/accounts">All accounts</a></p>
+{% endblock %}

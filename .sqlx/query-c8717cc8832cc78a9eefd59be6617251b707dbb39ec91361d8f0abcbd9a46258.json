@@ -1,0 +1,38 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT as_of AS \"as_of: NaiveDateTime\", amount AS \"amount: Money\"\n           FROM account_balances\n           WHERE import_id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "as_of: NaiveDateTime",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account_balances",
+            "name": "as_of"
+          }
+        }
+      },
+      {
+        "name": "amount: Money",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "account_balances",
+            "name": "amount"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "c8717cc8832cc78a9eefd59be6617251b707dbb39ec91361d8f0abcbd9a46258"
+}

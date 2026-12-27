@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use chrono::{DateTime, Local, NaiveDate};
+use chrono::{DateTime, Local, NaiveDate, NaiveDateTime};
 
 use crate::kernel::{ImportId, Money, Name, TransactionId};
 
@@ -36,11 +36,20 @@ pub struct StatementRow {
     pub key: String,
 }
 
+/// What the account held when the file was made, without pending transactions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StatementBalance {
+    /// As the bank wrote it, without a time zone.
+    pub as_of: NaiveDateTime,
+    pub amount: Money,
+}
+
 /// The rows of one bank file. Every key is unique.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Statement {
     format: Format,
     rows: Vec<StatementRow>,
+    balance: Option<StatementBalance>,
 }
 
 impl Statement {
@@ -53,7 +62,19 @@ impl Statement {
             *count += 1;
             row.key = format!("{}{}|{count}", format.key_prefix(), row.key);
         }
-        Statement { format, rows }
+        Statement {
+            format,
+            rows,
+            balance: None,
+        }
+    }
+
+    pub fn with_balance(self, balance: Option<StatementBalance>) -> Self {
+        Statement { balance, ..self }
+    }
+
+    pub fn balance(&self) -> Option<StatementBalance> {
+        self.balance
     }
 
     pub fn format(&self) -> Format {
@@ -68,11 +89,13 @@ impl Statement {
 /// What saving a statement did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ImportSummary {
-    /// `None` if every row was a duplicate, because then nothing is recorded.
+    /// `None` if the file had nothing new, because then nothing is recorded.
     pub import_id: Option<ImportId>,
     pub imported: Vec<TransactionId>,
     /// How many of those a rule gave a category (0019).
     pub categorized: usize,
+    /// Whether the file had a balance that wasn't saved before (0022).
+    pub saved_balance: bool,
     /// Rows skipped because they were imported before.
     pub duplicates: Vec<StatementRow>,
 }

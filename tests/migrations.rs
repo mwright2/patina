@@ -116,3 +116,37 @@ async fn imports_made_before_0003_are_kept_and_can_be_undone(pool: SqlitePool) {
     let left = import_records(&pool).await;
     assert_eq!(left, before[5..]);
 }
+
+#[sqlx::test(migrations = false)]
+async fn a_file_imported_before_0006_can_still_add_its_balance(pool: SqlitePool) {
+    let migrator = sqlx::migrate!();
+    migrator.run_to(5, &pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO accounts (id, name, kind) VALUES (3, 'Checking', 'checking');
+         INSERT INTO imports (id, account_id, imported_at, file_name)
+             VALUES (7, 3, '2026-12-26 18:00:00', 'export.qfx');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let statement = file::parse(QFX.as_bytes()).unwrap();
+    for row in statement.rows() {
+        sqlx::query("INSERT INTO transaction_imports VALUES (3, ?, 7, ?, NULL)")
+            .bind(&row.key)
+            .bind(&row.description)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    let before = import_records(&pool).await;
+
+    migrator.run(&pool).await.unwrap();
+
+    assert_eq!(import_records(&pool).await, before);
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    let summary = repo::save(&mut tx, AccountId::new(3), &statement, None)
+        .await
+        .unwrap();
+    assert!(summary.imported.is_empty() && summary.saved_balance);
+    assert_eq!(summary.duplicates.len(), 5);
+}

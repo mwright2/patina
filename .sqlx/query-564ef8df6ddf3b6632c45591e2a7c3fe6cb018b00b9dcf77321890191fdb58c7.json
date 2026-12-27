@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO account_balances (account_id, as_of, amount, day_total, import_id)\n         VALUES (?1, ?2, ?3,\n                 (SELECT coalesce(sum(amount), 0) FROM transactions\n                  WHERE account_id = ?1 AND posted_on = date(?2)),\n                 ?4)\n         ON CONFLICT (account_id, as_of) DO UPDATE\n         SET amount = excluded.amount, day_total = excluded.day_total,\n             import_id = excluded.import_id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "564ef8df6ddf3b6632c45591e2a7c3fe6cb018b00b9dcf77321890191fdb58c7"
+}

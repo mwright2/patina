@@ -1,0 +1,86 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: BalanceId\", account_id AS \"account_id: AccountId\",\n                  as_of AS \"as_of: NaiveDateTime\", amount AS \"amount: Money\",\n                  day_total AS \"day_total: Money\", import_id AS \"import_id: ImportId\"\n           FROM account_balances\n           ORDER BY as_of",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: BalanceId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "account_balances",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "account_id: AccountId",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "account_balances",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "name": "as_of: NaiveDateTime",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "account_balances",
+            "name": "as_of"
+          }
+        }
+      },
+      {
+        "name": "amount: Money",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "account_balances",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "name": "day_total: Money",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "account_balances",
+            "name": "day_total"
+          }
+        }
+      },
+      {
+        "name": "import_id: ImportId",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "account_balances",
+            "name": "import_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "b57796f625bbf85286ff30e2de2e78b0f9afe7e5abc2ca905e2f08a569a5fc10"
+}

@@ -6,6 +6,7 @@ use axum::{
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
 };
+use chrono::{Local, NaiveDate};
 use serde::Deserialize;
 
 use super::{
@@ -13,8 +14,9 @@ use super::{
     repo,
 };
 use crate::{
+    balances::{self, Current},
     db,
-    kernel::Name,
+    kernel::{Money, Name},
     web::{AppState, Error, render},
 };
 
@@ -49,12 +51,33 @@ impl AccountForm {
     }
 }
 
+struct Row {
+    account: Account,
+    /// `None` if there is no balance to start from.
+    current: Option<Current>,
+}
+
 #[derive(Template)]
 #[template(path = "accounts/list.html")]
 struct ListPage {
-    accounts: Vec<Account>,
+    rows: Vec<Row>,
+    today: NaiveDate,
     form: AccountForm,
     errors: AccountErrors,
+}
+
+impl ListPage {
+    /// Of the accounts that have a balance.
+    fn total(&self) -> Money {
+        let currents = self.rows.iter().filter_map(|row| row.current.as_ref());
+        currents.map(|current| current.amount).sum()
+    }
+
+    /// The accounts that the total leaves out.
+    fn without_balance(&self) -> Vec<&str> {
+        let rows = self.rows.iter().filter(|row| row.current.is_none());
+        rows.map(|row| row.account.name.as_str()).collect()
+    }
 }
 
 async fn list(State(state): State<AppState>) -> Result<Html<String>, Error> {
@@ -93,10 +116,19 @@ async fn list_page(
     form: AccountForm,
     errors: AccountErrors,
 ) -> Result<Html<String>, Error> {
-    let mut conn = state.pool.acquire().await?;
-    let accounts = repo::list_active(&mut conn).await?;
+    // One transaction, so that every query sees the same data (0008).
+    let mut tx = state.pool.begin().await?;
+    let accounts = repo::list_active(&mut tx).await?;
+    let ledgers = balances::repo::load(&mut tx).await?;
+    drop(tx);
+
+    let rows = accounts.into_iter().map(|account| Row {
+        current: ledgers.get(&account.id).and_then(|ledger| ledger.current()),
+        account,
+    });
     render(&ListPage {
-        accounts,
+        rows: rows.collect(),
+        today: Local::now().date_naive(),
         form,
         errors,
     })

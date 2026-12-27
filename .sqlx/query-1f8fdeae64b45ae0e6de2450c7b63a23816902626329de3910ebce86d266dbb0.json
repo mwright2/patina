@@ -1,0 +1,52 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.account_id AS \"account_id: AccountId\", t.posted_on AS \"date: NaiveDate\",\n                  sum(t.amount) AS \"total!: Money\", count(*) AS \"count!: i64\"\n           FROM transactions t\n           WHERE t.posted_on >= (\n               SELECT date(min(b.as_of)) FROM account_balances b WHERE b.account_id = t.account_id\n           )\n           GROUP BY t.account_id, t.posted_on",
+  "describe": {
+    "columns": [
+      {
+        "name": "account_id: AccountId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "account_id"
+          }
+        }
+      },
+      {
+        "name": "date: NaiveDate",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "posted_on"
+          }
+        }
+      },
+      {
+        "name": "total!: Money",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "count!: i64",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "1f8fdeae64b45ae0e6de2450c7b63a23816902626329de3910ebce86d266dbb0"
+}

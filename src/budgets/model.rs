@@ -1,6 +1,8 @@
 use std::{collections::BTreeMap, iter::Sum};
 
-use crate::kernel::{Money, YearMonth, amount::parse_amount};
+use crate::kernel::{Money, YearMonth, amount::parse_typed_amount};
+
+pub use crate::kernel::amount::AmountError;
 
 /// Values that each hold until the next one. `None` ends the one before it.
 pub type Changes = BTreeMap<YearMonth, Option<Money>>;
@@ -117,26 +119,12 @@ fn add(a: Option<Money>, b: Option<Money>) -> Option<Money> {
     }
 }
 
-/// One billion dollars. Without a limit, a typing mistake could overflow the
-/// totals (0002) and leave a page that can't be opened to correct it.
-const MAX_AMOUNT: Money = Money::from_cents(100_000_000_000);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
-pub enum AmountError {
-    #[error("Enter an amount, such as 1200 or $1,200.50.")]
-    Invalid,
-    #[error("A budget can't be negative.")]
-    Negative,
-    #[error("That amount is too large.")]
-    TooLarge,
-}
-
 /// A budget as typed in a form. Blank means no budget.
 pub fn parse_budget(text: &str) -> Result<Option<Money>, AmountError> {
     if text.trim().is_empty() {
         return Ok(None);
     }
-    match parse_limited(text)? {
+    match parse_typed_amount(text)? {
         amount if amount < Money::ZERO => Err(AmountError::Negative),
         amount => Ok(Some(amount)),
     }
@@ -147,15 +135,7 @@ pub fn parse_starting_amount(text: &str) -> Result<Money, AmountError> {
     if text.trim().is_empty() {
         return Ok(Money::ZERO);
     }
-    parse_limited(text)
-}
-
-fn parse_limited(text: &str) -> Result<Money, AmountError> {
-    let amount = parse_amount(text).map_err(|_| AmountError::Invalid)?;
-    if amount > MAX_AMOUNT || amount < -MAX_AMOUNT {
-        return Err(AmountError::TooLarge);
-    }
-    Ok(amount)
+    parse_typed_amount(text)
 }
 
 #[cfg(test)]

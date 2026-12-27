@@ -3,6 +3,7 @@ use sqlx::{Sqlite, SqliteConnection};
 
 use super::model::{Format, Import, ImportSummary, Statement, StatementRow};
 use crate::{
+    balances::{self, NewBalance},
     db,
     kernel::{AccountId, ImportId, Name, TransactionId},
     rules,
@@ -121,8 +122,8 @@ pub async fn count_changed(conn: &mut SqliteConnection, id: ImportId) -> Result<
     Ok(changed)
 }
 
-/// Deletes an import with all its transactions, and forgets their keys so the
-/// file can be imported again.
+/// Deletes an import with all its transactions and its balance, and forgets
+/// their keys so the file can be imported again.
 pub async fn undo(tx: &mut sqlx::Transaction<'_, Sqlite>, id: ImportId) -> Result<(), db::Error> {
     // Read before deleting, because deleting a transaction clears its link.
     let transaction_ids = sqlx::query_scalar!(
@@ -142,6 +143,8 @@ pub async fn undo(tx: &mut sqlx::Transaction<'_, Sqlite>, id: ImportId) -> Resul
         .execute(&mut **tx)
         .await?;
 
+    balances::repo::delete_of_import(tx, id).await?;
+
     let result = sqlx::query!("DELETE FROM imports WHERE id = ?", id)
         .execute(&mut **tx)
         .await?;
@@ -152,8 +155,8 @@ pub async fn undo(tx: &mut sqlx::Transaction<'_, Sqlite>, id: ImportId) -> Resul
     Ok(())
 }
 
-/// Saves every row that hasn't been imported into this account before. The
-/// import is recorded only if that adds something.
+/// Saves every row that hasn't been imported into this account before, and the
+/// file's balance. The import is recorded only if that adds something.
 pub async fn save(
     tx: &mut sqlx::Transaction<'_, Sqlite>,
     account_id: AccountId,
@@ -173,7 +176,17 @@ pub async fn save(
             new_rows.push(row);
         }
     }
-    if new_rows.is_empty() {
+    let new_balance = match statement.balance() {
+        Some(balance) if !balances::repo::exists(tx, account_id, balance.as_of).await? => {
+            Some(NewBalance {
+                account_id,
+                as_of: balance.as_of,
+                amount: balance.amount,
+            })
+        }
+        _ => None,
+    };
+    if new_rows.is_empty() && new_balance.is_none() {
         return Ok(summary);
     }
 
@@ -194,6 +207,10 @@ pub async fn save(
         let id = transactions_repo::insert(tx, &new).await?;
         record(tx, account_id, import_id, row, id).await?;
         summary.imported.push(id);
+    }
+    if let Some(balance) = new_balance {
+        balances::repo::save(tx, &balance, Some(import_id)).await?;
+        summary.saved_balance = true;
     }
 
     Ok(summary)

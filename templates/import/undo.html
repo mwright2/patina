@@ -14,6 +14,9 @@
 
 <ul>
   <li>Transactions that will be deleted: {{ import.remaining }}</li>
+  {% if let Some((as_of, amount)) = balance %}
+  <li>The bank's balance of {{ amount }} on {{ as_of.format("%b %-d, %Y") }} will be deleted too</li>
+  {% endif %}
   {% if changed > 0 %}
     <li>Of those, categorized, split or moved to another account: {{ changed }}</li>
   {% endif %}

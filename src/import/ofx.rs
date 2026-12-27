@@ -3,11 +3,11 @@
 //! Version 1 is SGML, where a value has no end tag: `<NAME>GROCER`. Version 2
 //! is XML. Splitting the text at each `<` reads both.
 
-use chrono::NaiveDate;
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 
 use super::{
     file::{ParseError, RowError, RowProblem, collapse_whitespace, decode, parse_date},
-    model::{Format, Statement, StatementRow},
+    model::{Format, Statement, StatementBalance, StatementRow},
 };
 use crate::kernel::amount::parse_amount;
 
@@ -23,6 +23,8 @@ pub fn parse(bytes: &[u8]) -> Result<Statement, ParseError> {
     let mut errors = Vec::new();
     let mut account: Option<String> = None;
     let mut entry: Option<Entry> = None;
+    let mut balance = BalanceEntry::default();
+    let mut in_balance = false;
     let mut complete = false;
 
     for tag in tags(&text) {
@@ -50,6 +52,11 @@ pub fn parse(bytes: &[u8]) -> Result<Statement, ParseError> {
                 Some(first) if *first != tag.value => return Err(ParseError::SeveralAccounts),
                 _ => account = Some(tag.value),
             },
+            // AVAILBAL has the same tags, but pending amounts are taken off it.
+            ("LEDGERBAL", None) => in_balance = true,
+            ("/LEDGERBAL", None) => in_balance = false,
+            ("BALAMT", None) if in_balance => balance.amount = tag.value,
+            ("DTASOF", None) if in_balance => balance.as_of = tag.value,
             ("/OFX", None) => complete = true,
             _ => {}
         }
@@ -61,7 +68,7 @@ pub fn parse(bytes: &[u8]) -> Result<Statement, ParseError> {
     if !errors.is_empty() {
         return Err(ParseError::BadRows(errors));
     }
-    Ok(Statement::new(Format::Ofx, rows))
+    Ok(Statement::new(Format::Ofx, rows).with_balance(balance.read()))
 }
 
 struct Tag<'a> {
@@ -149,6 +156,35 @@ impl Entry {
     }
 }
 
+/// The balance's fields as text. A missing one is empty.
+#[derive(Debug, Default)]
+struct BalanceEntry {
+    as_of: String,
+    amount: String,
+}
+
+impl BalanceEntry {
+    /// `None` if there is no balance, or none that can be read. That is no reason
+    /// to refuse the transactions.
+    fn read(&self) -> Option<StatementBalance> {
+        Some(StatementBalance {
+            as_of: read_moment(&self.as_of)?,
+            amount: parse_amount(&self.amount).ok()?,
+        })
+    }
+}
+
+/// `20261226213449.093`, or only a date, which then means its first moment.
+/// Like `read_date`, it ignores a time zone.
+fn read_moment(text: &str) -> Option<NaiveDateTime> {
+    let date = read_date(text).ok()?;
+    let time = text
+        .get(8..14)
+        .and_then(|time| NaiveTime::parse_from_str(time, "%H%M%S").ok())
+        .unwrap_or(NaiveTime::MIN);
+    Some(date.and_time(time))
+}
+
 /// `20261130`, often followed by a time and zone: `20261130120000.000[-6:CST]`.
 /// Only the date is used, exactly as the bank wrote it.
 fn read_date(text: &str) -> Result<NaiveDate, RowProblem> {
@@ -217,6 +253,36 @@ mod tests {
 
         let one_line = file(COFFEE).replace('\n', "");
         assert_eq!(parse_text(&one_line).unwrap().rows()[0].payee, "CAFE");
+    }
+
+    #[test]
+    fn reads_the_ledger_balance_and_not_the_available_one() {
+        let with = |balance: &str| {
+            let text = file(COFFEE).replace("</OFX>", &format!("{balance}</OFX>"));
+            let statement = parse_text(&text).unwrap();
+            assert_eq!(statement.rows().len(), 1);
+            statement
+                .balance()
+                .map(|b| (b.as_of.to_string(), b.amount.cents()))
+        };
+
+        let both = "<LEDGERBAL>\n\t<BALAMT>2000.50\n\t<DTASOF>20261226213449.093\n</LEDGERBAL>\n\
+             <AVAILBAL>\n\t<BALAMT>1850.50\n\t<DTASOF>20261226213449.093\n</AVAILBAL>\n";
+        let expected = ("2026-12-26 21:34:49".to_owned(), 200_050);
+        assert_eq!(with(both), Some(expected));
+
+        let date_only = "<LEDGERBAL><BALAMT>-12.00<DTASOF>20261226</LEDGERBAL>";
+        let expected = ("2026-12-26 00:00:00".to_owned(), -1_200);
+        assert_eq!(with(date_only), Some(expected));
+
+        for unreadable in [
+            "",
+            "<LEDGERBAL><BALAMT>12.00</LEDGERBAL>",
+            "<LEDGERBAL><BALAMT>lots<DTASOF>20261226</LEDGERBAL>",
+            "<AVAILBAL><BALAMT>12.00<DTASOF>20261226</AVAILBAL>",
+        ] {
+            assert_eq!(with(unreadable), None, "{unreadable}");
+        }
     }
 
     #[test]

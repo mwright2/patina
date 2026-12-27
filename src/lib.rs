@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod balances;
 pub mod budgets;
 pub mod categories;
 pub mod config;

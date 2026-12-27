@@ -23,7 +23,7 @@
       <td>All files imported before this list existed</td>
       {% endif %}
       <td>{{ import.account }}</td>
-      <td class="amount">{{ import.added }}</td>
+      <td class="amount">{% if import.added == 0 %}Only a balance{% else %}{{ import.added }}{% endif %}</td>
       <td><a href="/imports/{{ import.id }}/undo">Undo</a></td>
     </tr>
     {% endfor %}
