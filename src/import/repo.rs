@@ -5,6 +5,7 @@ use super::model::{Format, Import, ImportSummary, Statement, StatementRow};
 use crate::{
     db,
     kernel::{AccountId, ImportId, Name, TransactionId},
+    rules,
     transactions::{
         Allocation, NewTransaction,
         repo::{self as transactions_repo, SaveError},
@@ -178,12 +179,17 @@ pub async fn save(
 
     let import_id = insert(tx, account_id, file_name).await?;
     summary.import_id = Some(import_id);
+    let rules = rules::repo::list_active(tx).await?;
     for row in new_rows {
+        let category_id = rules::model::find(&rules, &row.payee).map(|rule| rule.category_id);
+        if category_id.is_some() {
+            summary.categorized += 1;
+        }
         let new = NewTransaction {
             account_id,
             date: row.date,
             payee: row.payee.clone(),
-            allocation: Allocation::single(row.amount, None),
+            allocation: Allocation::single(row.amount, category_id),
         };
         let id = transactions_repo::insert(tx, &new).await?;
         record(tx, account_id, import_id, row, id).await?;

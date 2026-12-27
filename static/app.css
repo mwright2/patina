@@ -58,7 +58,7 @@ ul.inline {
   list-style: none;
 }
 
-form.category { display: flex; gap: 0.5rem; }
+form.category { display: flex; align-items: center; gap: 0.5rem; }
 
 form.category select { width: 100%; padding: 0.25rem; }
 

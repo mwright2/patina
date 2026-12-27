@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}{% if id.is_some() %}Edit rule{% else %}Add a rule{% endif %}{% endblock %}
+
+{% block main %}
+<h1>{% if id.is_some() %}Edit rule{% else %}Add a rule{% endif %}</h1>
+
+{# Not hx-post: saving goes to another page, and htmx would keep this one's address (0017). #}
+<form action="/rules{% if let Some(id) = id %}/{{ id }}{% endif %}" method="post">
+  <input type="hidden" name="transaction" value="{{ form.transaction }}">
+
+  <label for="pattern">Payee contains</label>
+  <input id="pattern" name="pattern" value="{{ form.pattern }}" required autocomplete="off"
+    aria-describedby="pattern-help{% if errors.pattern.is_some() %} pattern-error{% endif %}"
+    {% if errors.pattern.is_some() %}aria-invalid="true"{% endif %}>
+  <small id="pattern-help">Shorter text fits more payees. Leave out store numbers and dates.</small>
+  {% if let Some(message) = errors.pattern %}
+  <p class="error" id="pattern-error">{{ message }}</p>
+  {% endif %}
+
+  <label for="category">Category</label>
+  <select id="category" name="category"
+    {% if errors.category.is_some() %}aria-invalid="true" aria-describedby="category-error"{% endif %}>
+    <option value="">Choose...</option>
+    {% for entry in groups %}
+    {% let choices = entry.choices(form.category_id()) %}
+    {% if !choices.is_empty() %}
+    <optgroup label="{{ entry.group.name }}">
+      {% for category in choices %}
+      <option value="{{ category.id }}"{% if form.category_id() == Some(*category.id) %} selected{% endif %}>
+        {{- category.name }}{% if entry.is_archived(category) %} (archived){% endif %}</option>
+      {% endfor %}
+    </optgroup>
+    {% endif %}
+    {% endfor %}
+  </select>
+  {% if let Some(message) = errors.category %}
+  <p class="error" id="category-error">{{ message }}</p>
+  {% endif %}
+
+  <label><input type="checkbox" name="overwrite"{% if form.overwrite.is_some() %} checked{% endif %}>
+    Also change transactions that already have a category</label>
+
+  {# The first button is the one that Enter presses, so it is the one that changes nothing. #}
+  <button>Preview</button>
+  <button name="save" value="yes">Save and apply</button>
+</form>
+
+{% if let Some(matches) = matches %}
+<h2>Transactions this will categorize: {{ matches.len() }}</h2>
+{% if !matches.is_empty() %}
+<table>
+  <thead>
+    <tr><th>Date</th><th>Payee</th><th>Category now</th><th class="amount">Amount</th></tr>
+  </thead>
+  <tbody>
+    {% for found in matches.iter().take(MAX_MATCHES_SHOWN) %}
+    <tr>
+      <td>{{ found.date.format("%b %-d, %Y") }}</td><td>{{ found.payee }}</td>
+      <td>{{ self.category_name(found.category_id) }}</td>
+      <td class="amount{% if found.amount > Money::ZERO %} money-in{% endif %}">{{ found.amount }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if matches.len() > MAX_MATCHES_SHOWN %}
+<p>And {{ matches.len() - MAX_MATCHES_SHOWN }} more.</p>
+{% endif %}
+{% endif %}
+{% endif %}
+
+{% if let Some(id) = id %}
+<h2>Delete this rule</h2>
+<p>Transactions it has categorized keep their category.</p>
+<form action="/rules/{{ id }}/delete" method="post">
+  <button>Delete rule</button>
+</form>
+{% endif %}
+<p><a href="/rules">Cancel</a></p>
+{% endblock %}

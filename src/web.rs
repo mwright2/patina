@@ -18,7 +18,7 @@ use tower_http::{
 };
 use tracing::Level;
 
-use crate::{accounts, categories, import, transactions};
+use crate::{accounts, categories, import, rules, transactions};
 
 pub use error::{Error, render};
 
@@ -43,6 +43,7 @@ pub fn router(state: AppState) -> Router {
         .merge(accounts::routes::router())
         .merge(categories::routes::router())
         .merge(import::routes::router())
+        .merge(rules::routes::router())
         .merge(transactions::routes::router())
         .route("/static/app.css", get(|| async { asset("text/css", CSS) }))
         .route(

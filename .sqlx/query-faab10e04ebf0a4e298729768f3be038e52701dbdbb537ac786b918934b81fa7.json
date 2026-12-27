@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT id AS \"id: RuleId\", pattern, category_id AS \"category_id: CategoryId\"\n           FROM category_rules\n           WHERE id = ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: RuleId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "category_rules",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "pattern",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_rules",
+            "name": "pattern"
+          }
+        }
+      },
+      {
+        "name": "category_id: CategoryId",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "category_rules",
+            "name": "category_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "faab10e04ebf0a4e298729768f3be038e52701dbdbb537ac786b918934b81fa7"
+}

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "UPDATE category_rules SET pattern = ?, category_id = ? WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "712b724f1bb4e63becbf8efe3567072518dcfbba4c209eef14d258d7a9c50df3"
+}

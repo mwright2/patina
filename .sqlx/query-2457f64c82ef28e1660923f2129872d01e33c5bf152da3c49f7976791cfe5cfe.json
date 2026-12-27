@@ -1,0 +1,26 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO category_rules (pattern, category_id) VALUES (?, ?)\n           RETURNING id AS \"id!: RuleId\"",
+  "describe": {
+    "columns": [
+      {
+        "name": "id!: RuleId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "category_rules",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2457f64c82ef28e1660923f2129872d01e33c5bf152da3c49f7976791cfe5cfe"
+}

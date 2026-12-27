@@ -54,6 +54,7 @@
             {%- endfor %}
           </select>
           <noscript><button>Save</button></noscript>
+          <a href="/rules/new?transaction={{ row.id }}" aria-label="Make a rule from {{ row.payee }}">Rule</a>
         </form>
         {% endif %}
       </td>

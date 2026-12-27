@@ -38,4 +38,5 @@ id_type!(AccountId);
 id_type!(CategoryGroupId);
 id_type!(CategoryId);
 id_type!(ImportId);
+id_type!(RuleId);
 id_type!(TransactionId);

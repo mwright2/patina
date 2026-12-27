@@ -7,6 +7,10 @@
 
 <p>New transactions: {{ summary.imported.len() }}</p>
 
+{% if summary.categorized > 0 %}
+<p>Categorized by your rules: {{ summary.categorized }}</p>
+{% endif %}
+
 {% if !summary.duplicates.is_empty() %}
 <details>
   <summary>Skipped because they were imported before: {{ summary.duplicates.len() }}</summary>

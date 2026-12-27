@@ -71,6 +71,8 @@ pub struct ImportSummary {
     /// `None` if every row was a duplicate, because then nothing is recorded.
     pub import_id: Option<ImportId>,
     pub imported: Vec<TransactionId>,
+    /// How many of those a rule gave a category (0019).
+    pub categorized: usize,
     /// Rows skipped because they were imported before.
     pub duplicates: Vec<StatementRow>,
 }

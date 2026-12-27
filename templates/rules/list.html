@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Rules{% endblock %}
+
+{% block main %}
+<h1>Rules</h1>
+<p>A rule gives a category to every imported transaction whose payee contains its text. If several
+  fit, the longest text wins.</p>
+
+{% if rows.is_empty() %}
+<p>No rules yet.</p>
+{% else %}
+<table>
+  <thead>
+    <tr><th>Payee contains</th><th>Category</th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td><a href="/rules/{{ row.rule.id }}">{{ row.rule.pattern }}</a></td>
+      <td>{{ row.category.name }}{% if row.is_archived %} (archived, so not used){% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<p><a href="/rules/new">Add a rule</a></p>
+{% endblock %}

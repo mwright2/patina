@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT r.id AS \"id: RuleId\", r.pattern, r.category_id AS \"category_id: CategoryId\"\n           FROM category_rules r\n           JOIN categories c ON c.id = r.category_id\n           JOIN category_groups g ON g.id = c.group_id\n           WHERE c.archived = 0 AND g.archived = 0",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: RuleId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "category_rules",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "pattern",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "category_rules",
+            "name": "pattern"
+          }
+        }
+      },
+      {
+        "name": "category_id: CategoryId",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "category_rules",
+            "name": "category_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 0
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "bfb43fa245e9ba1522f3270b2ec5671cdadb3dbeffd754cb59defda342981815"
+}

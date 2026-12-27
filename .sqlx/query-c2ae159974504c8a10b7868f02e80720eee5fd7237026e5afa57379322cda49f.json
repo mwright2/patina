@@ -1,0 +1,74 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT t.id AS \"id: TransactionId\", t.posted_on AS \"date: NaiveDate\", t.payee,\n                  t.amount AS \"amount: Money\", l.category_id AS \"category_id: CategoryId\"\n           FROM transactions t\n           JOIN transaction_lines l ON l.transaction_id = t.id\n           WHERE (l.category_id IS NULL OR ?)\n             AND NOT EXISTS (\n                 SELECT 1 FROM transaction_lines other\n                 WHERE other.transaction_id = t.id AND other.position > 0\n             )\n           ORDER BY t.posted_on DESC, t.id DESC",
+  "describe": {
+    "columns": [
+      {
+        "name": "id: TransactionId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "name": "date: NaiveDate",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "posted_on"
+          }
+        }
+      },
+      {
+        "name": "payee",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "payee"
+          }
+        }
+      },
+      {
+        "name": "amount: Money",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transactions",
+            "name": "amount"
+          }
+        }
+      },
+      {
+        "name": "category_id: CategoryId",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transaction_lines",
+            "name": "category_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "c2ae159974504c8a10b7868f02e80720eee5fd7237026e5afa57379322cda49f"
+}

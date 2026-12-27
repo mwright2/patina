@@ -217,7 +217,7 @@ async fn the_undo_page_mentions_lost_work_only_if_there_is_any(pool: SqlitePool)
 
     let (_, body) = get(&pool, "/imports/1/undo").await;
     assert!(body.contains("will be deleted: 4"), "{body}");
-    assert!(body.contains("another account since: 2"), "{body}");
+    assert!(body.contains("another account: 2"), "{body}");
     assert!(body.contains("if imported again: 1"), "{body}");
 }
 
@@ -227,4 +227,24 @@ async fn an_import_that_adds_nothing_offers_no_undo(pool: SqlitePool) {
     upload(&pool, id, FILE).await;
     let (_, body) = upload(&pool, id, FILE).await;
     assert!(!body.contains("/undo"), "{body}");
+}
+
+#[sqlx::test]
+async fn the_result_says_how_many_the_rules_categorized(pool: SqlitePool) {
+    let id = add_account(&pool).await;
+    sqlx::raw_sql(
+        "INSERT INTO category_groups (id, name, kind) VALUES (1, 'Food', 'expense');
+         INSERT INTO categories (id, group_id, name) VALUES (1, 1, 'Coffee Shops');
+         INSERT INTO category_rules (pattern, category_id) VALUES ('cafe', 1);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (_, body) = upload(&pool, id, FILE).await;
+    assert!(body.contains("Categorized by your rules: 2"), "{body}");
+
+    // Nothing is added the second time.
+    let (_, body) = upload(&pool, id, FILE).await;
+    assert!(!body.contains("Categorized by your rules"), "{body}");
 }

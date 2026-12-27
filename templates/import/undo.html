@@ -15,7 +15,7 @@
 <ul>
   <li>Transactions that will be deleted: {{ import.remaining }}</li>
   {% if changed > 0 %}
-  <li>Of those, categorized, split or moved to another account since: {{ changed }}</li>
+    <li>Of those, categorized, split or moved to another account: {{ changed }}</li>
   {% endif %}
   {% if import.added > import.remaining %}
   <li>Already deleted, but will come back if imported again: {{ import.added - import.remaining }}</li>

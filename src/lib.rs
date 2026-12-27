@@ -4,5 +4,6 @@ pub mod config;
 pub mod db;
 pub mod import;
 pub mod kernel;
+pub mod rules;
 pub mod transactions;
 pub mod web;
