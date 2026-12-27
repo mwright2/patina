@@ -22,7 +22,7 @@ use crate::{
     accounts,
     categories::{self, GroupWithCategories},
     db,
-    kernel::{CategoryId, Money, Name, TransactionId, YearMonth},
+    kernel::{CategoryId, Money, Name, TransactionId},
     web::{AppState, Error, render},
 };
 
@@ -59,6 +59,18 @@ impl Place {
             None => format!("/uncategorized?skip={}", self.skip),
         }
     }
+
+    /// Where to split a transaction and then come back here (0023).
+    fn split_address(self, id: TransactionId) -> String {
+        let payee = match self.payee_of {
+            Some(payee_of) => format!("&payee={payee_of}"),
+            None => String::new(),
+        };
+        format!(
+            "/transactions/{id}/split?uncategorized={}{payee}",
+            self.skip
+        )
+    }
 }
 
 /// A payee, or one transaction of a payee.
@@ -77,7 +89,7 @@ struct Row {
 
 /// A split transaction with a part that has no category.
 struct SplitRow {
-    month: YearMonth,
+    id: TransactionId,
     date: NaiveDate,
     payee: String,
     part: Money,
@@ -221,6 +233,10 @@ fn next_address(place: Place, sent: &Sent, saved: usize) -> Result<String, Error
             let id: i64 = id.parse().map_err(|_| Error::NotFound)?;
             format!("/rules/new?transaction={id}&uncategorized={}", place.skip)
         }
+        Some(("split", id)) => {
+            let id: i64 = id.parse().map_err(|_| Error::NotFound)?;
+            place.split_address(TransactionId::new(id))
+        }
         Some(("each", id)) => {
             let id: i64 = id.parse().map_err(|_| Error::NotFound)?;
             format!("/uncategorized/{id}")
@@ -323,7 +339,7 @@ fn payee_rows(transactions: &[Transaction]) -> Vec<Row> {
 
 fn split_row(txn: Transaction) -> Option<SplitRow> {
     Some(SplitRow {
-        month: txn.month(),
+        id: txn.id,
         date: txn.date,
         part: txn.allocation.amount_in(None)?,
         whole: txn.allocation.amount(),

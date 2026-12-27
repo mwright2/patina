@@ -12,9 +12,9 @@ use chrono::NaiveDate;
 use serde::Deserialize;
 
 use super::{
-    model::Allocation,
+    model::{Allocation, Transaction},
     repo::{self, SaveError},
-    uncategorized,
+    split, uncategorized,
 };
 use crate::{
     accounts,
@@ -28,6 +28,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/transactions", get(list))
         .route("/transactions/{id}/category", post(categorize))
+        .merge(split::router())
         .merge(uncategorized::router())
 }
 
@@ -60,6 +61,8 @@ struct Row {
     amount: Money,
     /// The whole amount, if it is split.
     split_from: Option<Money>,
+    /// The name and amount of every part, if it is split.
+    parts: Vec<(String, Money)>,
     /// Only meaningful if it isn't split.
     category_id: Option<CategoryId>,
 }
@@ -193,6 +196,10 @@ async fn month_page(
             }
             None => whole,
         };
+        let parts = match txn.allocation.is_split() {
+            true => part_names(&txn, &groups),
+            false => Vec::new(),
+        };
         rows.push(Row {
             id: txn.id,
             seen: txn.seen(),
@@ -201,6 +208,7 @@ async fn month_page(
             account: name_of(&names, txn.account_id)?,
             amount,
             split_from: txn.allocation.is_split().then_some(whole),
+            parts,
             category_id: txn.allocation.lines()[0].category_id,
         });
     }
@@ -214,8 +222,24 @@ async fn month_page(
     })
 }
 
+/// The category and amount of each part of a split transaction.
+fn part_names(txn: &Transaction, groups: &[GroupWithCategories]) -> Vec<(String, Money)> {
+    let name = |id: Option<CategoryId>| {
+        let mut categories = groups.iter().flat_map(|group| &group.categories);
+        let found = categories.find(|category| Some(category.id) == id);
+        found.map_or_else(
+            || "Uncategorized".to_owned(),
+            |found| found.name.to_string(),
+        )
+    };
+    let lines = txn.allocation.lines().iter();
+    lines
+        .map(|line| (name(line.category_id), line.amount))
+        .collect()
+}
+
 /// `none` is for transactions without a category.
-fn parse_filter(query: &str) -> Result<Option<CategoryId>, Error> {
+pub(super) fn parse_filter(query: &str) -> Result<Option<CategoryId>, Error> {
     match query {
         "none" => Ok(None),
         text => Ok(Some(CategoryId::new(

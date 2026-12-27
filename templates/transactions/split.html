@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Split {{ txn.payee }}{% endblock %}
+
+{% block main %}
+<h1>Split {{ txn.payee }}</h1>
+<p><strong>{{ self.whole() }}</strong> {% if txn.allocation.amount() > Money::ZERO %}received{% else %}spent{% endif %}
+  on {{ txn.date.format("%b %-d, %Y") }}, {{ account }}</p>
+
+{% if let Some(problem) = problem %}
+<p class="error" role="alert">{{ problem }}</p>
+{% endif %}
+
+{% if groups.is_empty() %}
+<p>To split this, <a href="/categories">set up your categories</a> first.</p>
+{% else %}
+<p>Leave one amount blank to give that part whatever is left. A part that goes the other way, such as a
+  discount, is negative. If only one part remains, the transaction isn't split any more.</p>
+
+{# Not hx-post: saving goes to another page (0017). #}
+<form class="split" action="/transactions/{{ txn.id }}/split{{ origin.query() }}" method="post" autocomplete="off">
+  <input type="hidden" name="seen" value="{{ txn.seen() }}">
+  <input type="hidden" name="was" value="{{ txn.allocation.seen() }}">
+  <table>
+    <thead>
+      <tr><th>Category</th><th class="amount">Amount</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          <select name="category-{{ loop.index0 }}" aria-label="Category of part {{ loop.index }}">
+            <option value="">{% if row.is_blank() %}Choose…{% else %}Uncategorized{% endif %}</option>
+            {%- for entry in groups %}
+            {%- let choices = entry.choices(self.kept(row)) %}
+            {%- if !choices.is_empty() %}
+            <optgroup label="{{ entry.group.name }}">
+              {%- for category in choices %}
+              <option value="{{ category.id }}"{% if row.category_id == Some(*category.id) %} selected{% endif %}>
+                {{- category.name }}{% if entry.is_archived(category) %} (archived){% endif %}</option>
+              {%- endfor %}
+            </optgroup>
+            {%- endif %}
+            {%- endfor %}
+          </select>
+        </td>
+        <td class="amount">
+          <input name="amount-{{ loop.index0 }}" value="{{ row.amount }}" inputmode="decimal"
+            aria-label="Amount of part {{ loop.index }}"
+            {%- if row.error.is_some() %} aria-invalid="true" aria-describedby="error-{{ loop.index0 }}"{% endif %}>
+          {% if let Some(message) = row.error %}
+          <p class="error" id="error-{{ loop.index0 }}">{{ message }}</p>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {# Save is first, because Enter in an amount presses the first button. #}
+  <button name="then" value="save" accesskey="s">Save</button>
+  <button name="then" value="more">Add more parts</button>
+</form>
+{% endif %}
+<p><a href="{{ origin.address(txn) }}">Cancel</a></p>
+{% endblock %}

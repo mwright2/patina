@@ -129,7 +129,7 @@ async fn a_split_is_listed_but_not_changed(pool: SqlitePool) {
         "{body}"
     );
     assert!(
-        body.contains("/transactions?month=2026-12&amp;category=none"),
+        body.contains("/transactions/5/split?uncategorized=0"),
         "{body}"
     );
 

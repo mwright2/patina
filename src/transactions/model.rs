@@ -80,6 +80,77 @@ impl Allocation {
             .map(|line| line.amount)
             .reduce(|a, b| a + b)
     }
+
+    /// What a page showed of the lines, so that an old page can't undo a change
+    /// made since (0020).
+    pub fn seen(&self) -> String {
+        let lines = self.lines.iter().map(|line| match line.category_id {
+            Some(id) => format!("{}:{id}", line.amount.cents()),
+            None => format!("{}:", line.amount.cents()),
+        });
+        lines.collect::<Vec<_>>().join(" ")
+    }
+}
+
+/// A part of a transaction as typed: positive if it goes the same way as the
+/// whole (0023).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Part {
+    /// `None` for whatever the other parts leave.
+    pub amount: Option<Money>,
+    pub category_id: Option<CategoryId>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum DivideError {
+    #[error("Choose a category or enter an amount for at least one part.")]
+    NoParts,
+    #[error("A part can't be zero.")]
+    ZeroPart,
+    #[error("Only one part can have a blank amount.")]
+    SeveralBlank,
+    #[error("There is nothing left for the part with a blank amount.")]
+    NothingLeft,
+    #[error("The parts are {0} short of the whole amount.")]
+    Short(Money),
+    #[error("The parts are {0} more than the whole amount.")]
+    Over(Money),
+}
+
+/// Turns an amount into one that is positive if it goes the same way as the
+/// whole, and back.
+pub fn along(whole: Money, amount: Money) -> Money {
+    if whole > Money::ZERO { amount } else { -amount }
+}
+
+/// Divides an amount among parts. A single part takes all of it, which is how a
+/// split is undone.
+pub fn divide(whole: Money, parts: &[Part]) -> Result<Allocation, DivideError> {
+    if parts.is_empty() {
+        return Err(DivideError::NoParts);
+    }
+    if parts.iter().any(|part| part.amount == Some(Money::ZERO)) {
+        return Err(DivideError::ZeroPart);
+    }
+
+    let typed: Money = parts.iter().filter_map(|part| part.amount).sum();
+    let left = along(whole, whole) - typed;
+    match parts.iter().filter(|part| part.amount.is_none()).count() {
+        0 if left > Money::ZERO => return Err(DivideError::Short(left)),
+        0 if left < Money::ZERO => return Err(DivideError::Over(-left)),
+        0 => {}
+        // One that is negative is far more likely a typing mistake.
+        1 if parts.len() > 1 && left <= Money::ZERO => return Err(DivideError::NothingLeft),
+        1 => {}
+        _ => return Err(DivideError::SeveralBlank),
+    }
+
+    let lines = parts.iter().map(|part| Line {
+        amount: along(whole, part.amount.unwrap_or(left)),
+        category_id: part.category_id,
+    });
+    let allocation = Allocation::split(whole, lines.collect());
+    Ok(allocation.expect("the parts add up to the whole"))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,7 +183,7 @@ impl Transaction {
         format!("{} {cents} {}", self.date, self.payee)
     }
 
-    fn uses_category(&self, id: CategoryId) -> bool {
+    pub fn uses_category(&self, id: CategoryId) -> bool {
         self.allocation
             .lines()
             .iter()
@@ -270,6 +341,82 @@ mod tests {
                 amount: dollars(-10_000),
                 allocated: dollars(-9_000),
             })
+        );
+    }
+
+    fn part(cents: Option<i64>, category: Option<i64>) -> Part {
+        Part {
+            amount: cents.map(dollars),
+            category_id: category.map(CategoryId::new),
+        }
+    }
+
+    #[test]
+    fn divides_in_the_direction_of_the_whole() {
+        let parts = [part(Some(8_000), Some(1)), part(Some(4_000), None)];
+        let spent = divide(dollars(-12_000), &parts).unwrap();
+        assert_eq!(spent.lines(), [line(-8_000, Some(1)), line(-4_000, None)]);
+        let received = divide(dollars(12_000), &parts).unwrap();
+        assert_eq!(received.lines(), [line(8_000, Some(1)), line(4_000, None)]);
+    }
+
+    #[test]
+    fn a_blank_amount_gets_what_is_left() {
+        let parts = [
+            part(None, Some(1)),
+            part(Some(4_000), Some(2)),
+            part(Some(-500), Some(3)),
+        ];
+        let allocation = divide(dollars(-12_000), &parts).unwrap();
+        assert_eq!(
+            allocation.lines(),
+            [
+                line(-8_500, Some(1)),
+                line(-4_000, Some(2)),
+                line(500, Some(3))
+            ]
+        );
+    }
+
+    #[test]
+    fn a_single_part_is_no_longer_split() {
+        for amount in [None, Some(12_000)] {
+            let allocation = divide(dollars(-12_000), &[part(amount, Some(1))]).unwrap();
+            assert_eq!(
+                allocation,
+                Allocation::single(dollars(-12_000), Some(CategoryId::new(1)))
+            );
+        }
+        // Even for an amount of zero, which has nothing to leave.
+        assert!(divide(Money::ZERO, &[part(None, Some(1))]).is_ok());
+    }
+
+    #[test]
+    fn rejects_parts_that_do_not_make_the_whole() {
+        let blank = part(None, Some(1));
+        let typed = |cents| part(Some(cents), Some(2));
+        for (parts, expected) in [
+            (vec![], DivideError::NoParts),
+            (vec![blank, typed(0)], DivideError::ZeroPart),
+            (vec![blank, blank, typed(100)], DivideError::SeveralBlank),
+            (vec![blank, typed(12_000)], DivideError::NothingLeft),
+            (vec![blank, typed(12_001)], DivideError::NothingLeft),
+            (
+                vec![typed(8_000), typed(3_650)],
+                DivideError::Short(dollars(350)),
+            ),
+            (
+                vec![typed(8_000), typed(4_001)],
+                DivideError::Over(dollars(1)),
+            ),
+        ] {
+            for whole in [-12_000, 12_000] {
+                assert_eq!(divide(dollars(whole), &parts), Err(expected));
+            }
+        }
+        assert_eq!(
+            DivideError::Short(dollars(350)).to_string(),
+            "The parts are $3.50 short of the whole amount."
         );
     }
 

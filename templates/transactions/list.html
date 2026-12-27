@@ -37,7 +37,9 @@
       <td>{{ row.date.format("%b %-d") }}</td><td>{{ row.payee }}</td><td>{{ row.account }}</td>
       <td>
         {% if let Some(whole) = row.split_from %}
-        Split{% if filter.is_some() %}, part of {{ whole }}{% endif %}
+        Split{% if filter.is_some() %}, part of {{ whole }}{% endif %}:
+        {% for (name, amount) in row.parts %}{{ name }} {{ amount }}{% if !loop.last %}, {% endif %}{% endfor %}
+        <a href="/transactions/{{ row.id }}/split{% if let Some(filter) = filter %}?category={{ filter.query }}{% endif %}" aria-label="Edit the split of {{ row.payee }}">Edit</a>
         {% else if !groups.is_empty() %}
         {# htmx saves every change, one at a time. The picker already shows it, so nothing is
            swapped unless it fails. Then the whole page is replaced. #}
@@ -63,6 +65,7 @@
           </select>
           <noscript><button>Save</button></noscript>
           <a href="/rules/new?transaction={{ row.id }}" aria-label="Make a rule from {{ row.payee }}">Rule</a>
+          <a href="/transactions/{{ row.id }}/split{% if let Some(filter) = filter %}?category={{ filter.query }}{% endif %}" aria-label="Split {{ row.payee }}">Split</a>
         </form>
         {% endif %}
       </td>

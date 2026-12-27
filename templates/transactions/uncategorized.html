@@ -41,7 +41,7 @@
         {% else %}
         <th>Date</th><th>Account</th>
         {% endif %}
-        <th>Category</th>{% if payee.is_none() %}<th></th>{% endif %}<th class="amount">Amount</th>
+        <th>Category</th><th></th><th class="amount">Amount</th>
       </tr>
     </thead>
     <tbody>
@@ -75,10 +75,16 @@
             {%- endfor %}
           </select>
         </td>
-        {% if row.account.is_none() %}
-        <td><button class="link" name="then" value="rule-{{ row.id }}"
-          aria-label="Make a rule from {{ row.payee }}">Rule</button></td>
-        {% endif %}
+        <td>
+          {% if row.account.is_none() %}
+          <button class="link" name="then" value="rule-{{ row.id }}"
+            aria-label="Make a rule from {{ row.payee }}">Rule</button>
+          {% endif %}
+          {% if row.count == 1 %}
+          <button class="link" name="then" value="split-{{ row.id }}"
+            aria-label="Split {{ row.payee }}">Split</button>
+          {% endif %}
+        </td>
         <td class="amount{% if row.amount > Money::ZERO %} money-in{% endif %}">{{ row.amount }}</td>
       </tr>
       {% endfor %}
@@ -97,16 +103,16 @@
 
 {% if !splits.is_empty() %}
 <h2>Split transactions with a part that has no category</h2>
-<p>Patina can't change the parts of a split transaction yet.</p>
 <table>
   <thead>
-    <tr><th>Date</th><th>Payee</th><th class="amount">Without a category</th><th class="amount">Whole amount</th></tr>
+    <tr><th>Date</th><th>Payee</th><th></th><th class="amount">Without a category</th><th class="amount">Whole amount</th></tr>
   </thead>
   <tbody>
     {% for split in splits %}
     <tr>
-      <td><a href="/transactions?month={{ split.month }}&amp;category=none">{{ split.date.format("%b %-d, %Y") }}</a></td>
+      <td>{{ split.date.format("%b %-d, %Y") }}</td>
       <td>{{ split.payee }}</td>
+      <td><a href="{{ place.split_address(*split.id) }}" aria-label="Edit the split of {{ split.payee }}">Edit</a></td>
       <td class="amount">{{ split.part }}</td><td class="amount">{{ split.whole }}</td>
     </tr>
     {% endfor %}

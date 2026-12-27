@@ -113,3 +113,9 @@ button.link {
 .save-bar button { margin: 0; }
 
 html:has(.save-bar) { scroll-padding-bottom: 5rem; }
+
+form.split { display: block; max-width: 40rem; }
+
+form.split select { width: 100%; }
+
+form.split td.amount input { width: 9rem; text-align: right; }
