@@ -267,6 +267,36 @@ async fn list_for_account_assembles_adjacent_splits(pool: SqlitePool) {
 }
 
 #[sqlx::test]
+async fn list_uncategorized_loads_every_line_of_a_split(pool: SqlitePool) {
+    let mut tx = db::begin_write(&pool).await.unwrap();
+    let s = setup(&mut tx).await;
+    let part = Allocation::split(
+        cents(-500),
+        vec![line(-200, Some(s.groceries)), line(-300, None)],
+    )
+    .unwrap();
+    let none = Allocation::single(cents(-100), None);
+    let all = Allocation::single(cents(-700), Some(s.household));
+    for (on, allocation) in [
+        (date(2026, 10, 3), &part),
+        (date(2025, 1, 31), &none),
+        (date(2026, 10, 4), &all),
+    ] {
+        repo::insert(&mut tx, &new_txn(s.checking, on, allocation.clone()))
+            .await
+            .unwrap();
+    }
+
+    let allocations: Vec<Allocation> = repo::list_uncategorized(&mut tx)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|t| t.allocation)
+        .collect();
+    assert_eq!(allocations, [none, part]);
+}
+
+#[sqlx::test]
 async fn unbalanced_lines_in_database_are_corrupt(pool: SqlitePool) {
     let mut conn = pool.acquire().await.unwrap();
     let s = setup(&mut conn).await;

@@ -82,3 +82,34 @@ form.budget td.amount input { width: 9rem; padding: 0.25rem 0.5rem; text-align: 
 .over { color: var(--error); }
 
 .notice { padding: 0.5rem 0.75rem; border: 2px dashed var(--accent); }
+
+form.uncategorized { display: block; max-width: none; }
+
+form.uncategorized select { width: 100%; padding: 0.25rem; }
+
+/* Looks like a link, but saves the choices on the page first. */
+button.link {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Stays in view, and never covers the field that has the focus. */
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+  background: Canvas;
+}
+
+.save-bar button { margin: 0; }
+
+html:has(.save-bar) { scroll-padding-bottom: 5rem; }

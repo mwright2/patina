@@ -304,6 +304,8 @@ async fn links_to_the_transactions_behind_a_number(pool: SqlitePool) {
         assert!(body.contains(&link), "{link}: {body}");
     }
 
+    assert!(body.contains(r#"<a href="/uncategorized">those"#), "{body}");
+
     let (_, body) = get(&pool, "/budget?month=2026-11").await;
     assert!(!body.contains("aren't complete"), "{body}");
 }

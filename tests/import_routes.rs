@@ -243,8 +243,14 @@ async fn the_result_says_how_many_the_rules_categorized(pool: SqlitePool) {
 
     let (_, body) = upload(&pool, id, FILE).await;
     assert!(body.contains("Categorized by your rules: 2"), "{body}");
+    assert!(body.contains("Without a category: 3"), "{body}");
+    assert!(
+        body.contains(r#"<a href="/uncategorized">Categorize"#),
+        "{body}"
+    );
 
     // Nothing is added the second time.
     let (_, body) = upload(&pool, id, FILE).await;
     assert!(!body.contains("Categorized by your rules"), "{body}");
+    assert!(!body.contains("Without a category"), "{body}");
 }

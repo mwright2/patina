@@ -131,6 +131,29 @@ pub async fn list_in_month(
     assemble(rows)
 }
 
+/// Every transaction without a category, or with a part that has none, oldest
+/// first.
+pub async fn list_uncategorized(
+    conn: &mut SqliteConnection,
+) -> Result<Vec<Transaction>, db::Error> {
+    // The subquery picks the transactions. The join then reads all their lines,
+    // because a split transaction needs every one.
+    let rows = sqlx::query_as!(
+        LineRow,
+        r#"SELECT t.id AS "id: TransactionId", t.account_id AS "account_id: AccountId",
+                  t.posted_on AS "posted_on: NaiveDate", t.payee, t.amount AS "amount: Money",
+                  l.amount AS "line_amount?: Money", l.category_id AS "category_id?: CategoryId"
+           FROM transactions t
+           LEFT JOIN transaction_lines l ON l.transaction_id = t.id
+           WHERE t.id IN (SELECT transaction_id FROM transaction_lines WHERE category_id IS NULL)
+           ORDER BY t.posted_on, t.id, l.position"#,
+    )
+    .fetch_all(&mut *conn)
+    .await?;
+
+    assemble(rows)
+}
+
 /// The month of the newest transaction, or `None` if there are none.
 pub async fn latest_month(conn: &mut SqliteConnection) -> Result<Option<YearMonth>, db::Error> {
     let latest =
