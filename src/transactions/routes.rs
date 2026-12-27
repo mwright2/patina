@@ -14,6 +14,7 @@ use serde::Deserialize;
 use super::{
     model::Allocation,
     repo::{self, SaveError},
+    uncategorized,
 };
 use crate::{
     accounts,
@@ -27,6 +28,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/transactions", get(list))
         .route("/transactions/{id}/category", post(categorize))
+        .merge(uncategorized::router())
 }
 
 #[derive(Debug, Deserialize)]
@@ -40,6 +42,9 @@ struct Filter {
 struct CategoryForm {
     /// A category's ID, or empty for none.
     category: String,
+    /// The filter of the page this was sent from, to go back to. The same as
+    /// `Filter::category`.
+    filter: Option<String>,
 }
 
 /// A transaction as the page shows it.
@@ -112,6 +117,10 @@ async fn categorize(
         text => Some(CategoryId::new(text.parse().map_err(|_| Error::NotFound)?)),
     };
 
+    if let Some(filter) = &form.filter {
+        parse_filter(filter)?; // It goes into an address.
+    }
+
     let mut tx = db::begin_write(&state.pool).await?;
     let mut txn = repo::get(&mut tx, TransactionId::new(id)).await?;
     let month = txn.month();
@@ -123,7 +132,11 @@ async fn categorize(
         match repo::update(&mut tx, &txn).await {
             Ok(()) => {
                 tx.commit().await?;
-                let address = format!("/transactions?month={month}#transaction-{id}");
+                let filter = match form.filter {
+                    Some(filter) => format!("&category={filter}"),
+                    None => String::new(),
+                };
+                let address = format!("/transactions?month={month}{filter}#transaction-{id}");
                 return Ok(Redirect::to(&address).into_response());
             }
             Err(SaveError::Archived(_)) => "That category is archived. Choose another one.",
@@ -132,7 +145,7 @@ async fn categorize(
     };
     drop(tx); // Rolls back, and frees the write lock before the page is built.
 
-    let page = month_page(&state, month, None, Some(problem)).await?;
+    let page = month_page(&state, month, form.filter, Some(problem)).await?;
     Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response())
 }
 
@@ -192,17 +205,27 @@ async fn month_page(
     })
 }
 
+/// `none` is for transactions without a category.
+fn parse_filter(query: &str) -> Result<Option<CategoryId>, Error> {
+    match query {
+        "none" => Ok(None),
+        text => Ok(Some(CategoryId::new(
+            text.parse().map_err(|_| Error::NotFound)?,
+        ))),
+    }
+}
+
 fn category_filter(groups: &[GroupWithCategories], query: String) -> Result<CategoryFilter, Error> {
-    let (id, name) = if query == "none" {
-        (None, "Uncategorized".to_owned())
-    } else {
-        let id = CategoryId::new(query.parse().map_err(|_| Error::NotFound)?);
-        let category = groups
+    let id = parse_filter(&query)?;
+    let name = match id {
+        None => "Uncategorized".to_owned(),
+        Some(id) => groups
             .iter()
             .flat_map(|group| &group.categories)
             .find(|category| category.id == id)
-            .ok_or(Error::NotFound)?;
-        (Some(id), category.name.to_string())
+            .ok_or(Error::NotFound)?
+            .name
+            .to_string(),
     };
     Ok(CategoryFilter {
         id,
@@ -212,7 +235,7 @@ fn category_filter(groups: &[GroupWithCategories], query: String) -> Result<Cate
     })
 }
 
-fn name_of(names: &HashMap<AccountId, Name>, id: AccountId) -> Result<Name, db::Error> {
+pub(super) fn name_of(names: &HashMap<AccountId, Name>, id: AccountId) -> Result<Name, db::Error> {
     names
         .get(&id)
         .cloned()

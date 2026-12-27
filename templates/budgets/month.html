@@ -49,7 +49,8 @@
 <p class="notice"><strong>These totals aren't complete.</strong>
   Transactions without a category: {{ uncategorized.count }}, with {{ uncategorized.money_out }} out
   and {{ uncategorized.money_in }} in.
-  <a href="/transactions?month={{ month }}&amp;category=none">Categorize them</a></p>
+  <a href="/transactions?month={{ month }}&amp;category=none">Categorize them</a>,
+  or <a href="/uncategorized">those of every month</a></p>
 {% endif %}
 
 {% if let Some(unassigned) = self.unassigned() %}

@@ -219,3 +219,31 @@ async fn can_show_one_category_or_what_has_none(pool: SqlitePool) {
         assert_eq!(status, StatusCode::NOT_FOUND, "{category:?}");
     }
 }
+
+#[sqlx::test]
+async fn categorizing_in_a_filtered_month_leads_back_to_it(pool: SqlitePool) {
+    add_transactions(&pool).await;
+    add_categories(&pool).await;
+    let (_, body) = get(&pool, "/transactions?month=2026-11&category=none").await;
+    assert!(body.contains(r#"name="filter" value="none""#), "{body}");
+
+    let response = categorize(&pool, 1, "2&filter=none").await;
+    assert_eq!(
+        response.headers()[header::LOCATION],
+        "/transactions?month=2026-11&category=none#transaction-1"
+    );
+    assert_eq!(categories_of(&pool, 1).await, [Some(2)]);
+
+    // A refused choice keeps the filter too.
+    let (_, body) = read(categorize(&pool, 2, "3&filter=none").await).await;
+    assert!(body.contains("That category is archived."), "{body}");
+    assert!(
+        body.contains("Only <strong>Uncategorized</strong>"),
+        "{body}"
+    );
+
+    // It ends up in an address, so nothing else is accepted.
+    let response = categorize(&pool, 1, "1&filter=none%23x").await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(categories_of(&pool, 1).await, [Some(2)]);
+}

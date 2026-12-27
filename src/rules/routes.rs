@@ -41,6 +41,9 @@ struct RuleForm {
     overwrite: Option<String>,
     /// The transaction this rule was started from, to go back to.
     transaction: String,
+    /// If it was started from the uncategorized page: how many rows that page
+    /// had skipped, to go back to it (0021).
+    uncategorized: String,
     /// Only the Save button sends this. Preview doesn't.
     save: Option<String>,
 }
@@ -105,6 +108,7 @@ impl FormPage {
 #[derive(Debug, Deserialize)]
 struct NewQuery {
     transaction: Option<i64>,
+    uncategorized: Option<usize>,
 }
 
 async fn list(State(state): State<AppState>) -> Result<Html<String>, Error> {
@@ -144,6 +148,9 @@ async fn new(
             None => String::new(),
         };
         form.transaction = id.to_string();
+    }
+    if let Some(skip) = query.uncategorized {
+        form.uncategorized = skip.to_string();
     }
     form_page(&state, None, form, RuleErrors::default()).await
 }
@@ -194,7 +201,7 @@ async fn submit(state: &AppState, id: Option<RuleId>, form: RuleForm) -> Result<
         Err(errors) => errors,
         Ok(new) => match save_and_apply(state, id, new, form.overwrite.is_some()).await {
             Ok(()) => {
-                let address = return_address(state, &form.transaction).await?;
+                let address = return_address(state, &form).await?;
                 return Ok(Redirect::to(&address).into_response());
             }
             Err(SaveError::Archived(_)) => RuleErrors {
@@ -240,10 +247,13 @@ async fn save_and_apply(
     Ok(())
 }
 
-/// Where to go after saving: back to the transaction the rule was started
-/// from, or to the list.
-async fn return_address(state: &AppState, transaction: &str) -> Result<String, Error> {
-    let Ok(id) = transaction.parse() else {
+/// Where to go after saving: back to the uncategorized page or the transaction
+/// that the rule was started from, or to the list.
+async fn return_address(state: &AppState, form: &RuleForm) -> Result<String, Error> {
+    if let Ok(skip) = form.uncategorized.parse::<usize>() {
+        return Ok(format!("/uncategorized?skip={skip}"));
+    }
+    let Ok(id) = form.transaction.parse() else {
         return Ok("/rules".to_owned());
     };
     let mut conn = state.pool.acquire().await?;

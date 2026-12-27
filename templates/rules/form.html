@@ -8,6 +8,7 @@
 {# Not hx-post: saving goes to another page, and htmx would keep this one's address (0017). #}
 <form action="/rules{% if let Some(id) = id %}/{{ id }}{% endif %}" method="post">
   <input type="hidden" name="transaction" value="{{ form.transaction }}">
+  <input type="hidden" name="uncategorized" value="{{ form.uncategorized }}">
 
   <label for="pattern">Payee contains</label>
   <input id="pattern" name="pattern" value="{{ form.pattern }}" required autocomplete="off"
@@ -76,5 +77,5 @@
   <button>Delete rule</button>
 </form>
 {% endif %}
-<p><a href="/rules">Cancel</a></p>
+<p><a href="{% if form.uncategorized.is_empty() %}/rules{% else %}/uncategorized?skip={{ form.uncategorized }}{% endif %}">Cancel</a></p>
 {% endblock %}

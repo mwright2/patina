@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Uncategorized{% endblock %}
+
+{% block main %}
+{% if let Some(payee) = payee %}
+<h1>Uncategorized from {{ payee }}</h1>
+<p><a href="/uncategorized">Show every payee</a></p>
+{% else %}
+<h1>Uncategorized</h1>
+{% endif %}
+
+{% if rows.is_empty() %}
+<p>Nothing is left to categorize{% if payee.is_some() %} from this payee{% endif %}.</p>
+{% else %}
+<p>Transactions left: <strong>{{ left }}</strong>{% if payee.is_none() %}, from {{ total_rows }}
+  {%- if total_rows == 1 %} payee{% else %} payees{% endif %}{% endif %}</p>
+
+{% if groups.is_empty() %}
+<p>To categorize these, <a href="/categories">set up your categories</a> first.</p>
+{% else %}
+{% if !refused.is_empty() %}
+<p class="error" role="alert">Nothing was saved, because a category you chose has been archived.
+  Choose another one where it is marked.</p>
+{% endif %}
+
+{% if payee.is_none() %}
+<p>A category is given to every transaction in the row. A <strong>rule</strong> also covers similar
+  payees and later imports.</p>
+{% endif %}
+
+{# Not hx-post: most buttons lead to another page (0017). Those that look like links are buttons,
+   so that they save the choices too. No autocomplete, because a browser that fills in choices
+   after a reload could put them on other rows. #}
+<form class="uncategorized" action="{{ place.address() }}" method="post" autocomplete="off">
+  <table>
+    <thead>
+      <tr>
+        {% if payee.is_none() %}
+        <th>Payee</th><th>Transactions</th><th>Newest</th>
+        {% else %}
+        <th>Date</th><th>Account</th>
+        {% endif %}
+        <th>Category</th>{% if payee.is_none() %}<th></th>{% endif %}<th class="amount">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        {% if let Some(account) = row.account %}
+        <td>{{ row.date.format("%b %-d, %Y") }}</td><td>{{ account }}</td>
+        {% else %}
+        <td>{{ row.payee }}</td>
+        <td>{{ row.count }}{% if row.count > 1 %}
+          <button class="link" name="then" value="each-{{ row.id }}"
+            aria-label="Categorize {{ row.payee }} one by one">one by one</button>{% endif %}</td>
+        <td>{{ row.date.format("%b %-d, %Y") }}</td>
+        {% endif %}
+        <td>
+          <input type="hidden" name="payee-{{ row.id }}" value="{{ row.payee }}">
+          <select name="category-{{ row.id }}"
+            aria-label="Category of {{ row.payee }}{% if row.account.is_some() %}, {{ row.date }}, {{ row.amount }}{% endif %}"
+            {%- if refused.contains(row.id) %} aria-invalid="true"{% endif %}>
+            <option value="">Uncategorized</option>
+            {%- for entry in groups %}
+            {%- let choices = entry.choices(None) %}
+            {%- if !choices.is_empty() %}
+            <optgroup label="{{ entry.group.name }}">
+              {%- for category in choices %}
+              <option value="{{ category.id }}"{% if self.is_chosen(row, category.id) %} selected{% endif %}>
+                {{- category.name }}</option>
+              {%- endfor %}
+            </optgroup>
+            {%- endif %}
+            {%- endfor %}
+          </select>
+        </td>
+        {% if row.account.is_none() %}
+        <td><button class="link" name="then" value="rule-{{ row.id }}"
+          aria-label="Make a rule from {{ row.payee }}">Rule</button></td>
+        {% endif %}
+        <td class="amount{% if row.amount > Money::ZERO %} money-in{% endif %}">{{ row.amount }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="save-bar">
+    <button name="then" value="save" accesskey="s">Save</button>
+    {% if place.skip > 0 %}<button name="then" value="previous">Save, then previous page</button>{% endif %}
+    {% if self.has_next() %}<button name="then" value="next">Save, then next page</button>{% endif %}
+    <span>{{ place.skip + 1 }} to {{ place.skip + rows.len() }} of {{ total_rows }}</span>
+  </div>
+</form>
+{% endif %}
+{% endif %}
+
+{% if !splits.is_empty() %}
+<h2>Split transactions with a part that has no category</h2>
+<p>Patina can't change the parts of a split transaction yet.</p>
+<table>
+  <thead>
+    <tr><th>Date</th><th>Payee</th><th class="amount">Without a category</th><th class="amount">Whole amount</th></tr>
+  </thead>
+  <tbody>
+    {% for split in splits %}
+    <tr>
+      <td><a href="/transactions?month={{ split.month }}&amp;category=none">{{ split.date.format("%b %-d, %Y") }}</a></td>
+      <td>{{ split.payee }}</td>
+      <td class="amount">{{ split.part }}</td><td class="amount">{{ split.whole }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}
