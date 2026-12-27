@@ -5,22 +5,40 @@
 {% block main %}
 <h1>Accounts</h1>
 
-{% if accounts.is_empty() %}
+{% if rows.is_empty() %}
 <p>No accounts yet. Add your first one below.</p>
 {% else %}
 <table>
   <thead>
-    <tr><th>Name</th><th>Kind</th><th></th></tr>
+    <tr><th>Name</th><th>Kind</th><th></th><th>Balance from</th><th class="amount">Balance</th></tr>
   </thead>
   <tbody>
-    {% for account in accounts %}
+    {% for row in rows %}
+    {% let account = row.account %}
     <tr>
       <td>{{ account.name }}</td><td>{{ account.kind.label() }}</td>
       <td><a href="/accounts/{{ account.id }}/import">Import</a></td>
+      {% if let Some(current) = row.current %}
+      <td>{% include "balances/basis.html" %}</td>
+      <td class="amount"><a href="/accounts/{{ account.id }}/balances">{{ current.amount }}</a></td>
+      {% else %}
+      <td>No balance yet</td>
+      <td class="amount"><a href="/accounts/{{ account.id }}/balances" aria-label="Add a balance to {{ account.name }}">Add</a></td>
+      {% endif %}
     </tr>
     {% endfor %}
   </tbody>
+  {% let missing = self.without_balance() %}
+  {% if missing.len() < rows.len() %}
+  <tfoot>
+    <tr>
+      <th scope="row" colspan="4">Total{% if !missing.is_empty() %} without {{ missing.join(", ") }}{% endif %}</th>
+      <td class="amount"><strong>{{ self.total() }}</strong></td>
+    </tr>
+  </tfoot>
+  {% endif %}
 </table>
+<p>Pending transactions aren't included.</p>
 {% endif %}
 
 <h2>Add an account</h2>

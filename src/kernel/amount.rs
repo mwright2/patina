@@ -48,6 +48,30 @@ fn has_valid_groups(whole: &str) -> bool {
     (1..=3).contains(&first.len()) && groups.all(|group| group.len() == 3)
 }
 
+/// One billion dollars. Without a limit, a typing mistake could overflow the
+/// totals (0002) and leave a page that can't be opened to correct it.
+const MAX_TYPED_AMOUNT: Money = Money::from_cents(100_000_000_000);
+
+/// What is wrong with an amount typed in a form.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum AmountError {
+    #[error("Enter an amount, such as 1200 or $1,200.50.")]
+    Invalid,
+    #[error("A budget can't be negative.")]
+    Negative,
+    #[error("That amount is too large.")]
+    TooLarge,
+}
+
+/// Parses an amount typed in a form.
+pub fn parse_typed_amount(text: &str) -> Result<Money, AmountError> {
+    let amount = parse_amount(text).map_err(|_| AmountError::Invalid)?;
+    if amount > MAX_TYPED_AMOUNT || amount < -MAX_TYPED_AMOUNT {
+        return Err(AmountError::TooLarge);
+    }
+    Ok(amount)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,0 +1,8 @@
+{# What a balance is worked out from, how old that is and any difference. Needs `current` and
+   `today`. #}
+{% if current.from.import_id.is_some() %}Bank's balance on {% else %}Typed for {% endif -%}
+{{ current.from.as_of.format("%b %-d, %Y") }}, {{ crate::balances::model::age(current.from.as_of.date(), *today) }}
+{%- if current.later > 0 %}, and {{ current.later }} later transaction{% if current.later > 1 %}s{% endif %}{% endif %}
+{%- if let Some(check) = current.unexplained %}
+<br><strong class="over">{{ check.describe() }}</strong> between {{ check.since.format("%b %-d, %Y") }} and {{ check.until.format("%b %-d, %Y") }}
+{%- endif %}
