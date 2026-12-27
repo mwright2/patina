@@ -45,6 +45,7 @@
           hx-post="/transactions/{{ row.id }}/category" hx-trigger="change"
           hx-sync="this:queue last" hx-swap="none"
           hx-status:4xx="swap:outerHTML" hx-status:5xx="swap:outerHTML">
+          <input type="hidden" name="seen" value="{{ row.seen }}">
           {% if let Some(filter) = filter %}<input type="hidden" name="filter" value="{{ filter.query }}">{% endif %}
           <select name="category" aria-label="Category of {{ row.payee }}">
             <option value="">Uncategorized</option>

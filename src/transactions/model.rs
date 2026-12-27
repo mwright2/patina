@@ -104,6 +104,14 @@ impl Transaction {
         YearMonth::of(self.date)
     }
 
+    /// What a page showed of this transaction, sent back with its ID. The ID
+    /// alone isn't enough, because SQLite can give a deleted transaction's ID to
+    /// a new one.
+    pub fn seen(&self) -> String {
+        let cents = self.allocation.amount().cents();
+        format!("{} {cents} {}", self.date, self.payee)
+    }
+
     fn uses_category(&self, id: CategoryId) -> bool {
         self.allocation
             .lines()

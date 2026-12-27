@@ -57,7 +57,7 @@
         <td>{{ row.date.format("%b %-d, %Y") }}</td>
         {% endif %}
         <td>
-          <input type="hidden" name="payee-{{ row.id }}" value="{{ row.payee }}">
+          <input type="hidden" name="seen-{{ row.id }}" value="{{ row.seen }}">
           <select name="category-{{ row.id }}"
             aria-label="Category of {{ row.payee }}{% if row.account.is_some() %}, {{ row.date }}, {{ row.amount }}{% endif %}"
             {%- if refused.contains(row.id) %} aria-invalid="true"{% endif %}>

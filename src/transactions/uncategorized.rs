@@ -65,6 +65,8 @@ impl Place {
 struct Row {
     /// The transaction, or the payee's newest one.
     id: TransactionId,
+    /// `Transaction::seen` for one transaction, or else the payee.
+    seen: String,
     date: NaiveDate,
     payee: String,
     count: usize,
@@ -112,14 +114,15 @@ impl Page {
     }
 }
 
-/// What the form sent. For each row, `payee-ID` and `category-ID`, which is
+/// What the form sent. For each row, `seen-ID` and `category-ID`, which is
 /// empty if nothing was chosen. `then` is the button that was pressed.
 type Sent = HashMap<String, String>;
 
 /// A row for which a category was chosen.
 struct Choice {
     id: TransactionId,
-    payee: String,
+    /// The same as `Row::seen`.
+    seen: String,
     category_id: CategoryId,
 }
 
@@ -134,8 +137,8 @@ fn choices(sent: &Sent) -> Result<Vec<Choice>, Error> {
         }
         choices.push(Choice {
             id: TransactionId::new(id.parse().map_err(|_| Error::NotFound)?),
-            payee: sent
-                .get(&format!("payee-{id}"))
+            seen: sent
+                .get(&format!("seen-{id}"))
                 .ok_or(Error::NotFound)?
                 .clone(),
             category_id: CategoryId::new(category.parse().map_err(|_| Error::NotFound)?),
@@ -202,11 +205,12 @@ async fn save(
     Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response())
 }
 
-/// Whether a choice is for this transaction. The payee is compared even if the
-/// ID fits, because SQLite can give a deleted transaction's ID to a new one.
+/// Whether a choice is for this transaction.
 fn fits(place: Place, choice: &Choice, txn: &Transaction) -> bool {
-    model::is_same_payee(&txn.payee, &choice.payee)
-        && (place.payee_of.is_none() || txn.id == choice.id)
+    match place.payee_of {
+        None => model::is_same_payee(&txn.payee, &choice.seen),
+        Some(_) => txn.id == choice.id && txn.seen() == choice.seen,
+    }
 }
 
 /// Where the button that was pressed leads, now that `saved` rows are gone.
@@ -222,7 +226,7 @@ fn next_address(place: Place, sent: &Sent, saved: usize) -> Result<String, Error
             format!("/uncategorized/{id}")
         }
         _ => {
-            let shown = sent.keys().filter(|key| key.starts_with("payee-")).count();
+            let shown = sent.keys().filter(|key| key.starts_with("seen-")).count();
             let skip = match then {
                 "next" => place.skip.saturating_add(shown.saturating_sub(saved)),
                 "previous" => place.skip.saturating_sub(ROWS_PER_PAGE),
@@ -269,6 +273,7 @@ async fn page(
             let rows = singles.into_iter().rev().map(|txn| {
                 Ok(Row {
                     id: txn.id,
+                    seen: txn.seen(),
                     date: txn.date,
                     account: Some(name_of(&names, txn.account_id)?),
                     amount: txn.allocation.amount(),
@@ -306,6 +311,7 @@ fn payee_rows(transactions: &[Transaction]) -> Vec<Row> {
         .into_iter()
         .map(|group| Row {
             id: group.newest,
+            seen: group.payee.clone(),
             date: group.date,
             payee: group.payee,
             count: group.count,

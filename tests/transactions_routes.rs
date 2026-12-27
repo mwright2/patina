@@ -79,11 +79,25 @@ async fn add_categories(pool: &SqlitePool) {
     .unwrap();
 }
 
+/// Posts a category as a page that is up to date does.
 async fn categorize(pool: &SqlitePool, id: i64, category: &str) -> Response<Body> {
+    let seen: Option<String> = sqlx::query_scalar(
+        "SELECT posted_on || ' ' || amount || ' ' || payee FROM transactions WHERE id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .unwrap();
+    categorize_seen(pool, id, &seen.unwrap_or_default(), category).await
+}
+
+/// Posts a category as a page that showed the transaction as `seen` does.
+async fn categorize_seen(pool: &SqlitePool, id: i64, seen: &str, category: &str) -> Response<Body> {
+    let seen = seen.replace(' ', "+");
     let request = request("POST", &format!("/transactions/{id}/category"))
         .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
         .header("sec-fetch-site", "same-origin")
-        .body(Body::from(format!("category={category}")))
+        .body(Body::from(format!("seen={seen}&category={category}")))
         .unwrap();
     send(pool, request).await
 }
@@ -246,4 +260,46 @@ async fn categorizing_in_a_filtered_month_leads_back_to_it(pool: SqlitePool) {
     let response = categorize(&pool, 1, "1&filter=none%23x").await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
     assert_eq!(categories_of(&pool, 1).await, [Some(2)]);
+}
+
+#[sqlx::test]
+async fn an_old_page_cannot_change_the_transaction_that_got_its_id(pool: SqlitePool) {
+    add_transactions(&pool).await;
+    add_categories(&pool).await;
+    let seen = "2026-12-15 150000 PAYROLL";
+    let (_, body) = get(&pool, "/transactions?month=2026-12").await;
+    assert!(
+        body.contains(&format!(r#"name="seen" value="{seen}""#)),
+        "{body}"
+    );
+
+    // As undoing an import and importing another file does. The same payee on
+    // another day is another transaction too.
+    for (date, payee) in [("2026-10-05", "GROCER"), ("2026-10-15", "PAYROLL")] {
+        sqlx::raw_sql("DELETE FROM transactions WHERE id = 3")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let id: i64 = sqlx::query_scalar(
+            "INSERT INTO transactions (account_id, posted_on, payee, amount)
+             VALUES (1, ?, ?, 150000) RETURNING id",
+        )
+        .bind(date)
+        .bind(payee)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(id, 3, "SQLite gave the ID to the new transaction");
+        sqlx::raw_sql("INSERT INTO transaction_lines VALUES (3, 0, 150000, NULL)")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let (status, body) = read(categorize_seen(&pool, 3, seen, "1").await).await;
+        assert_eq!(categories_of(&pool, 3).await, [None], "{payee}");
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(body.contains("Nothing was saved"), "{body}");
+        // The month that the old page showed, not the other transaction's.
+        assert!(body.contains("<h1>December 2026</h1>"), "{body}");
+    }
 }
