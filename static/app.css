@@ -67,7 +67,6 @@ form.category button { margin: 0; padding: 0.25rem 0.5rem; }
 /* Uncategorized. */
 form.category select:has(option[value=""]:checked) { border: 2px dashed var(--accent); }
 
-
 table.budget tr.group > * { padding-top: 1.25rem; }
 
 table.budget tr.group td, table.budget tfoot { font-weight: bold; }

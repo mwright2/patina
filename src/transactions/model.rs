@@ -189,12 +189,6 @@ mod tests {
     }
 
     #[test]
-    fn accepts_mixed_signs() {
-        let lines = vec![line(-12_000, Some(1)), line(2_000, Some(2))];
-        assert!(Allocation::split(dollars(-10_000), lines).is_ok());
-    }
-
-    #[test]
     fn finds_the_part_with_a_category() {
         let lines = vec![line(-60, Some(1)), line(-30, None), line(-10, Some(1))];
         let allocation = Allocation::split(dollars(-100), lines).unwrap();
@@ -202,6 +196,12 @@ mod tests {
         assert_eq!(part(Some(1)), Some(dollars(-70)));
         assert_eq!(part(None), Some(dollars(-30)));
         assert_eq!(part(Some(2)), None);
+    }
+
+    #[test]
+    fn accepts_mixed_signs() {
+        let lines = vec![line(-12_000, Some(1)), line(2_000, Some(2))];
+        assert!(Allocation::split(dollars(-10_000), lines).is_ok());
     }
 
     #[test]

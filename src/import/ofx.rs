@@ -9,7 +9,6 @@ use super::{
     file::{ParseError, RowError, RowProblem, collapse_whitespace, decode, parse_date},
     model::{Format, Statement, StatementRow},
 };
-
 use crate::kernel::amount::parse_amount;
 
 pub fn is_ofx(bytes: &[u8]) -> bool {
