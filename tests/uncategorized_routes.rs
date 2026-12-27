@@ -133,14 +133,14 @@ async fn a_split_is_listed_but_not_changed(pool: SqlitePool) {
         "{body}"
     );
 
-    save(&pool, "/uncategorized", "payee-5=BIG+STORE&category-5=1").await;
+    save(&pool, "/uncategorized", "seen-5=BIG+STORE&category-5=1").await;
     assert_eq!(categories(&pool).await[4..], [Some(1), None]);
 }
 
 #[sqlx::test]
 async fn saving_changes_every_chosen_payee_and_nothing_else(pool: SqlitePool) {
     seed(&pool).await;
-    let form = "payee-2=CORNER+CAFE&category-2=2&payee-4=GROCER&category-4=&then=save";
+    let form = "seen-2=CORNER+CAFE&category-2=2&seen-4=GROCER&category-4=&then=save";
     let address = save(&pool, "/uncategorized", form).await;
     assert_eq!(address, "/uncategorized?skip=0");
     // Both spellings, but not the one that had a category.
@@ -163,7 +163,7 @@ async fn saving_changes_every_chosen_payee_and_nothing_else(pool: SqlitePool) {
 async fn a_payee_can_be_categorized_one_by_one(pool: SqlitePool) {
     seed(&pool).await;
     // Choices on the first page are saved on the way.
-    let form = "payee-2=CORNER+CAFE&category-2=&payee-4=GROCER&category-4=1&then=each-2";
+    let form = "seen-2=CORNER+CAFE&category-2=&seen-4=GROCER&category-4=1&then=each-2";
     let address = save(&pool, "/uncategorized", form).await;
     assert_eq!(address, "/uncategorized/2");
     assert_eq!(categories(&pool).await[3], Some(1));
@@ -175,7 +175,7 @@ async fn a_payee_can_be_categorized_one_by_one(pool: SqlitePool) {
     assert!(body.find("Nov 30, 2026") < body.find("Dec 31, 2025"));
     assert!(!body.contains("GROCER"), "{body}");
 
-    let form = "payee-2=CORNER+CAFE&category-2=2&payee-1=Corner+Cafe&category-1=";
+    let form = "seen-2=2026-11-30+-500+CORNER+CAFE&category-2=2&seen-1=2025-12-31+-450+Corner+Cafe&category-1=";
     let address = save(&pool, "/uncategorized/2", form).await;
     assert_eq!(address, "/uncategorized/2?skip=0");
     assert_eq!(categories(&pool).await[..3], [None, Some(2), Some(1)]);
@@ -187,10 +187,11 @@ async fn a_payee_can_be_categorized_one_by_one(pool: SqlitePool) {
 }
 
 #[sqlx::test]
-async fn an_id_that_now_belongs_to_another_payee_is_left_alone(pool: SqlitePool) {
+async fn an_id_that_now_belongs_to_another_transaction_is_left_alone(pool: SqlitePool) {
     seed(&pool).await;
-    let form = "payee-4=SOMEONE+ELSE&category-4=2";
-    save(&pool, "/uncategorized", form).await;
+    save(&pool, "/uncategorized", "seen-4=SOMEONE+ELSE&category-4=2").await;
+    // The same payee and amount, but another day.
+    let form = "seen-4=2026-12-01+-4250+GROCER&category-4=2";
     save(&pool, "/uncategorized/4", form).await;
     assert_eq!(categories(&pool).await[3], None);
 }
@@ -199,7 +200,7 @@ async fn an_id_that_now_belongs_to_another_payee_is_left_alone(pool: SqlitePool)
 async fn an_archived_category_saves_nothing_and_keeps_the_choices(pool: SqlitePool) {
     seed(&pool).await;
     let before = categories(&pool).await;
-    let form = "payee-2=CORNER+CAFE&category-2=2&payee-4=GROCER&category-4=3";
+    let form = "seen-2=CORNER+CAFE&category-2=2&seen-4=GROCER&category-4=3";
     let (status, body) = read(post(&pool, "/uncategorized", form).await).await;
 
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -221,7 +222,7 @@ async fn long_lists_have_pages(pool: SqlitePool) {
     // One of the 50 is saved, so 49 are passed over, and none is missed.
     let mut form = "then=next&category-1=1".to_owned();
     for i in 1..=50 {
-        form += &format!("&payee-{i}=PAYEE+{i:03}");
+        form += &format!("&seen-{i}=PAYEE+{i:03}");
     }
     let address = save(&pool, "/uncategorized", &form).await;
     assert_eq!(address, "/uncategorized?skip=49");
@@ -242,7 +243,7 @@ async fn long_lists_have_pages(pool: SqlitePool) {
 #[sqlx::test]
 async fn a_rule_started_here_leads_back_here(pool: SqlitePool) {
     seed(&pool).await;
-    let form = "payee-2=CORNER+CAFE&category-2=2&then=rule-2";
+    let form = "seen-2=CORNER+CAFE&category-2=2&then=rule-2";
     let address = save(&pool, "/uncategorized?skip=1", form).await;
     assert_eq!(address, "/rules/new?transaction=2&uncategorized=1");
 
@@ -265,8 +266,8 @@ async fn bad_requests_are_not_found(pool: SqlitePool) {
     let (status, _) = get(&pool, "/uncategorized/999").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     for form in [
-        "payee-4=GROCER&category-4=999",
-        "payee-4=GROCER&category-4=food",
+        "seen-4=GROCER&category-4=999",
+        "seen-4=GROCER&category-4=food",
         "category-4=1",
         "then=rule-x",
     ] {

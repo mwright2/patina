@@ -40,6 +40,8 @@ struct Filter {
 
 #[derive(Debug, Deserialize)]
 struct CategoryForm {
+    /// `Transaction::seen`, from when the page was made.
+    seen: String,
     /// A category's ID, or empty for none.
     category: String,
     /// The filter of the page this was sent from, to go back to. The same as
@@ -50,6 +52,7 @@ struct CategoryForm {
 /// A transaction as the page shows it.
 struct Row {
     id: TransactionId,
+    seen: String,
     date: NaiveDate,
     payee: String,
     account: Name,
@@ -123,9 +126,14 @@ async fn categorize(
 
     let mut tx = db::begin_write(&state.pool).await?;
     let mut txn = repo::get(&mut tx, TransactionId::new(id)).await?;
-    let month = txn.month();
+    // The month that the page showed. It starts what was seen.
+    let month = form.seen.get(..7).and_then(|month| month.parse().ok());
+    let month = month.unwrap_or(txn.month());
 
-    let problem = if txn.allocation.is_split() {
+    let problem = if txn.seen() != form.seen {
+        "Nothing was saved, because that transaction has been replaced since this page was opened. \
+         This is what is there now."
+    } else if txn.allocation.is_split() {
         "That transaction is split, so it can't have a single category."
     } else {
         txn.allocation = Allocation::single(txn.allocation.amount(), category_id);
@@ -187,6 +195,7 @@ async fn month_page(
         };
         rows.push(Row {
             id: txn.id,
+            seen: txn.seen(),
             date: txn.date,
             payee: txn.payee,
             account: name_of(&names, txn.account_id)?,
