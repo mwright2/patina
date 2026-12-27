@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block title %}Budget{% endblock %}
+
+{# What is left, or by how much it is over. The words say it, so that it doesn't depend on color. #}
+{% macro left(figures, over) %}
+{%- if let Some(left) = figures.left() -%}
+{%- if *left < Money::ZERO -%}
+<strong class="over">{{ -*left }} {{ over }}</strong>
+{%- else -%}
+{{ left }}
+{%- endif -%}
+{%- endif -%}
+{% endmacro %}
+
+{% macro budget(figures) %}
+{%- if let Some(budget) = figures.budget %}{{ budget }}{% endif -%}
+{% endmacro %}
+
+{% macro first_cells(row) %}
+<td>{{ row.category.name }}{% if row.is_archived %} (archived){% endif %}</td>
+<td class="amount">
+  <a href="/budget/edit?month={{ month }}&amp;category={{ row.category.id }}">
+    {%- if let Some(budget) = row.figures.budget %}{{ budget }}{% else %}None{% endif -%}
+  </a>
+  {%- if row.this_month_only %} <small>this month only</small>{% endif %}
+</td>
+{% endmacro %}
+
+{% macro actual(row) %}
+<td class="amount">
+  <a href="/transactions?month={{ month }}&amp;category={{ row.category.id }}">{{ row.figures.actual }}</a>
+</td>
+{% endmacro %}
+
+{% block main %}
+<h1>Budget for {{ month.first_day().format("%B %Y") }}</h1>
+
+<nav class="months" aria-label="Months">
+  <a href="/budget?month={{ month.prev() }}">Previous month</a>
+  <a href="/budget?month={{ month.next() }}">Next month</a>
+</nav>
+
+{% if income.groups.is_empty() && expenses.groups.is_empty() %}
+<p>To make a budget, <a href="/categories">set up your categories</a> first.</p>
+{% else %}
+
+{% if uncategorized.count > 0 %}
+<p class="notice"><strong>These totals aren't complete.</strong>
+  Transactions without a category: {{ uncategorized.count }}, with {{ uncategorized.money_out }} out
+  and {{ uncategorized.money_in }} in.
+  <a href="/transactions?month={{ month }}&amp;category=none">Categorize them</a></p>
+{% endif %}
+
+{% if let Some(unassigned) = self.unassigned() %}
+{% if *unassigned < Money::ZERO %}
+<p>The budgets are <strong>{{ -*unassigned }} more</strong> than the expected income.</p>
+{% else %}
+<p>Expected income that isn't budgeted yet: <strong>{{ unassigned }}</strong></p>
+{% endif %}
+{% endif %}
+
+<p><a href="/budget/edit?month={{ month }}">Edit amounts</a></p>
+
+{% if !income.groups.is_empty() %}
+<h2>Income</h2>
+<table class="budget">
+  <thead>
+    <tr><th>Category</th><th class="amount">Expected</th><th class="amount">Received</th><th class="amount">Still to come</th></tr>
+  </thead>
+  {% for group in income.groups %}
+  <tbody>
+    {% let total = group.total() %}
+    <tr class="group">
+      <th scope="rowgroup">{{ group.name }}</th>
+      <td class="amount">{% call budget(total) %}{% endcall %}</td>
+      <td class="amount">{{ total.actual }}</td>
+      <td class="amount">{% call left(total, "extra") %}{% endcall %}</td>
+    </tr>
+    {% for row in group.rows %}
+    <tr>
+      {% call first_cells(row) %}{% endcall %}
+      {% call actual(row) %}{% endcall %}
+      <td class="amount">{% call left(row.figures, "extra") %}{% endcall %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if !expenses.groups.is_empty() %}
+<h2>Expenses</h2>
+<table class="budget">
+  <thead>
+    <tr><th>Category</th><th class="amount">Budget</th><th class="amount">Carried over</th><th class="amount">Spent</th><th class="amount">Left</th></tr>
+  </thead>
+  {% for group in expenses.groups %}
+  <tbody>
+    {% let total = group.total() %}
+    <tr class="group">
+      <th scope="rowgroup">{{ group.name }}</th>
+      <td class="amount">{% call budget(total) %}{% endcall %}</td>
+      <td class="amount">{% if let Some(carried) = total.carried %}{{ carried }}{% endif %}</td>
+      <td class="amount">{{ total.actual }}</td>
+      <td class="amount">{% call left(total, "over") %}{% endcall %}</td>
+    </tr>
+    {% for row in group.rows %}
+    <tr>
+      {% call first_cells(row) %}{% endcall %}
+      <td class="amount">
+        <a href="/budget/carry-over/{{ row.category.id }}?month={{ month }}">
+          {%- if let Some(carried) = row.figures.carried %}{{ carried }}{% else %}Off{% endif -%}
+        </a>
+      </td>
+      {% call actual(row) %}{% endcall %}
+      <td class="amount">{% call left(row.figures, "over") %}{% endcall %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+  <tfoot>
+    {% let total = expenses.total() %}
+    <tr>
+      <th scope="row">Total</th>
+      <td class="amount">{% call budget(total) %}{% endcall %}</td>
+      <td class="amount">{% if let Some(carried) = total.carried %}{{ carried }}{% endif %}</td>
+      <td class="amount">{{ total.actual }}</td>
+      <td class="amount">{% call left(total, "over") %}{% endcall %}</td>
+    </tr>
+  </tfoot>
+</table>
+{% if total.left().is_some() && expenses.unplanned() != Money::ZERO %}
+<p>The totals include {{ expenses.unplanned() }} spent in categories without a budget.</p>
+{% endif %}
+{% endif %}
+
+{% if income.has_archived_budget() || expenses.has_archived_budget() %}
+<p>An archived category keeps its budget until you clear the amount.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

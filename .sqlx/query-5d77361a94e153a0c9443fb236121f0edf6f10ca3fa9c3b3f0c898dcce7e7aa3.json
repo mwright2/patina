@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO budget_amounts (category_id, month, one_month, amount) VALUES (?, ?, ?, ?)\n         ON CONFLICT (category_id, month, one_month) DO UPDATE SET amount = excluded.amount",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": []
+  },
+  "hash": "5d77361a94e153a0c9443fb236121f0edf6f10ca3fa9c3b3f0c898dcce7e7aa3"
+}

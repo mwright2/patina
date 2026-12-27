@@ -32,6 +32,8 @@ pub fn router() -> Router<AppState> {
 #[derive(Debug, Deserialize)]
 struct Filter {
     month: Option<String>,
+    /// A category's ID, or `none` for transactions without one.
+    category: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,10 +48,22 @@ struct Row {
     date: NaiveDate,
     payee: String,
     account: Name,
+    /// With a filter, only the part of a split transaction that fits it.
     amount: Money,
-    is_split: bool,
+    /// The whole amount, if it is split.
+    split_from: Option<Money>,
     /// Only meaningful if it isn't split.
     category_id: Option<CategoryId>,
+}
+
+/// Shows only what has one category, or only what has none.
+struct CategoryFilter {
+    /// `None` for transactions without a category.
+    id: Option<CategoryId>,
+    name: String,
+    /// What the address says, so that links to other months can keep it.
+    query: String,
+    total: Money,
 }
 
 #[derive(Template)]
@@ -57,6 +71,7 @@ struct Row {
 struct ListPage {
     /// `None` when there are no transactions at all.
     month: Option<YearMonth>,
+    filter: Option<CategoryFilter>,
     rows: Vec<Row>,
     groups: Vec<GroupWithCategories>,
     problem: Option<&'static str>,
@@ -75,9 +90,10 @@ async fn list(
     };
 
     match month {
-        Some(month) => month_page(&state, month, None).await,
+        Some(month) => month_page(&state, month, filter.category, None).await,
         None => render(&ListPage {
             month: None,
+            filter: None,
             rows: Vec::new(),
             groups: Vec::new(),
             problem: None,
@@ -116,13 +132,14 @@ async fn categorize(
     };
     drop(tx); // Rolls back, and frees the write lock before the page is built.
 
-    let page = month_page(&state, month, Some(problem)).await?;
+    let page = month_page(&state, month, None, Some(problem)).await?;
     Ok((StatusCode::UNPROCESSABLE_ENTITY, page).into_response())
 }
 
 async fn month_page(
     state: &AppState,
     month: YearMonth,
+    category: Option<String>,
     problem: Option<&'static str>,
 ) -> Result<Html<String>, Error> {
     let mut conn = state.pool.acquire().await?;
@@ -136,27 +153,62 @@ async fn month_page(
     }
     let groups = categories::repo::list_all(&mut conn).await?;
 
-    let rows = transactions
-        .into_iter()
-        .rev() // Newest first.
-        .map(|txn| {
-            Ok(Row {
-                id: txn.id,
-                date: txn.date,
-                payee: txn.payee,
-                account: name_of(&names, txn.account_id)?,
-                amount: txn.allocation.amount(),
-                is_split: txn.allocation.is_split(),
-                category_id: txn.allocation.lines()[0].category_id,
-            })
-        })
-        .collect::<Result<_, db::Error>>()?;
+    let mut filter = match category {
+        Some(query) => Some(category_filter(&groups, query)?),
+        None => None,
+    };
+
+    let mut rows = Vec::new();
+    // Newest first.
+    for txn in transactions.into_iter().rev() {
+        let whole = txn.allocation.amount();
+        let amount = match &mut filter {
+            Some(filter) => {
+                let Some(part) = txn.allocation.amount_in(filter.id) else {
+                    continue;
+                };
+                filter.total += part;
+                part
+            }
+            None => whole,
+        };
+        rows.push(Row {
+            id: txn.id,
+            date: txn.date,
+            payee: txn.payee,
+            account: name_of(&names, txn.account_id)?,
+            amount,
+            split_from: txn.allocation.is_split().then_some(whole),
+            category_id: txn.allocation.lines()[0].category_id,
+        });
+    }
 
     render(&ListPage {
         month: Some(month),
+        filter,
         rows,
         groups,
         problem,
+    })
+}
+
+fn category_filter(groups: &[GroupWithCategories], query: String) -> Result<CategoryFilter, Error> {
+    let (id, name) = if query == "none" {
+        (None, "Uncategorized".to_owned())
+    } else {
+        let id = CategoryId::new(query.parse().map_err(|_| Error::NotFound)?);
+        let category = groups
+            .iter()
+            .flat_map(|group| &group.categories)
+            .find(|category| category.id == id)
+            .ok_or(Error::NotFound)?;
+        (Some(id), category.name.to_string())
+    };
+    Ok(CategoryFilter {
+        id,
+        name,
+        query,
+        total: Money::ZERO,
     })
 }
 

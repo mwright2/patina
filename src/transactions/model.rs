@@ -70,6 +70,16 @@ impl Allocation {
     pub fn is_split(&self) -> bool {
         self.lines.len() > 1
     }
+
+    /// The part of the amount with this category, or without one for `None`.
+    /// `None` if there is no such part.
+    pub fn amount_in(&self, category_id: Option<CategoryId>) -> Option<Money> {
+        self.lines
+            .iter()
+            .filter(|line| line.category_id == category_id)
+            .map(|line| line.amount)
+            .reduce(|a, b| a + b)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -182,6 +192,16 @@ mod tests {
     fn accepts_mixed_signs() {
         let lines = vec![line(-12_000, Some(1)), line(2_000, Some(2))];
         assert!(Allocation::split(dollars(-10_000), lines).is_ok());
+    }
+
+    #[test]
+    fn finds_the_part_with_a_category() {
+        let lines = vec![line(-60, Some(1)), line(-30, None), line(-10, Some(1))];
+        let allocation = Allocation::split(dollars(-100), lines).unwrap();
+        let part = |id: Option<i64>| allocation.amount_in(id.map(CategoryId::new));
+        assert_eq!(part(Some(1)), Some(dollars(-70)));
+        assert_eq!(part(None), Some(dollars(-30)));
+        assert_eq!(part(Some(2)), None);
     }
 
     #[test]

@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM budget_carry_overs WHERE category_id = ? AND month >= ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "135ec25ca54933488e35ef4f173ae3dfb3b9089a9ef384fec1c89ae300612e8d"
+}

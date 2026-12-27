@@ -1,0 +1,40 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT l.category_id AS \"category_id!: CategoryId\",\n                  strftime('%Y-%m', t.posted_on) AS \"month!: String\",\n                  sum(CASE g.kind WHEN 'income' THEN l.amount ELSE -l.amount END)\n                      AS \"actual!: Money\"\n           FROM transactions t\n           JOIN transaction_lines l ON l.transaction_id = t.id\n           JOIN categories c ON c.id = l.category_id\n           JOIN category_groups g ON g.id = c.group_id\n           WHERE t.posted_on >= ? AND t.posted_on < ?\n           GROUP BY 1, 2",
+  "describe": {
+    "columns": [
+      {
+        "name": "category_id!: CategoryId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "transaction_lines",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "name": "month!: String",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "actual!: Money",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "bbf6ba312ba67bd2f7679afb46c6adcfec3c601550b3ab70f72deb91ad5cae4c"
+}

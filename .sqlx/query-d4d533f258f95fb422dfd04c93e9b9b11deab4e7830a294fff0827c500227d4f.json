@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "DELETE FROM budget_amounts WHERE category_id = ? AND month = ? AND one_month = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": []
+  },
+  "hash": "d4d533f258f95fb422dfd04c93e9b9b11deab4e7830a294fff0827c500227d4f"
+}

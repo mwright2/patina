@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Edit budget{% endblock %}
+
+{% macro table(section, heading, last_month) %}
+{% if !section.groups.is_empty() %}
+<h2>{{ heading }}</h2>
+<table class="budget">
+  <thead>
+    <tr><th>Category</th><th class="amount">{{ last_month }} last month</th><th class="amount">Amount</th></tr>
+  </thead>
+  {% for group in section.groups %}
+  <tbody>
+    <tr class="group"><th scope="rowgroup" colspan="3">{{ group.name }}</th></tr>
+    {% for row in group.rows %}
+    {% let id = row.category.id %}
+    {% let error = self.error(row) %}
+    <tr>
+      <td><label for="amount-{{ id }}">{{ row.category.name }}{% if row.is_archived %} (archived){% endif %}</label></td>
+      <td class="amount">{{ row.last_month }}</td>
+      <td class="amount">
+        <input type="hidden" name="was-{{ id }}" value="{{ self.value("was", row) }}">
+        <input id="amount-{{ id }}" name="amount-{{ id }}" value="{{ self.value("amount", row) }}" autocomplete="off"
+          {%- if focus.as_ref() == Some(id) %} autofocus{% endif %}
+          {%- if error.is_some() %} aria-invalid="true" aria-describedby="error-{{ id }}"{% endif %}>
+        {% if let Some(message) = error %}
+        <p class="error" id="error-{{ id }}">{{ message }}</p>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endfor %}
+</table>
+{% endif %}
+{% endmacro %}
+
+{% block main %}
+{% let name = month.first_day().format("%B %Y").to_string() %}
+<h1>Edit the budget for {{ name }}</h1>
+
+{% if !errors.is_empty() %}
+<p class="error" role="alert">Nothing was saved. Correct the marked amounts first.</p>
+{% endif %}
+
+{# Not hx-post: saving goes to another page, and htmx would keep this one's address (0017). #}
+<form class="budget" action="/budget/edit?month={{ month }}" method="post">
+  <fieldset>
+    <legend>Use the amounts you change</legend>
+    <label><input type="radio" name="applies" value="onward"{% if !self.one_month() %} checked{% endif %}>
+      From {{ name }} on, until the next change</label>
+    <label><input type="radio" name="applies" value="one-month"{% if self.one_month() %} checked{% endif %}>
+      In {{ name }} only</label>
+  </fieldset>
+  <p>Leave an amount blank for no budget. 0 means you plan to spend nothing.</p>
+
+  {% call table(income, "Income", "Received") %}{% endcall %}
+  {% call table(expenses, "Expenses", "Spent") %}{% endcall %}
+
+  <button>Save</button>
+</form>
+<p><a href="/budget?month={{ month }}">Cancel</a></p>
+{% endblock %}

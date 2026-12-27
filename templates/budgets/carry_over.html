@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Carry-over for {{ category.name }}{% endblock %}
+
+{% block main %}
+<h1>Carry-over for {{ category.name }}</h1>
+<p>What is left at the end of a month is added to the next one, and what is overspent is taken off it.</p>
+
+{% if !changes.is_empty() %}
+<ul>
+  {% for (month, amount) in changes %}
+  <li>{{ month.first_day().format("%B %Y") }}:
+    {% if let Some(amount) = amount %}starts with {{ amount }}{% else %}stops{% endif %}</li>
+  {% endfor %}
+</ul>
+<p>Saving a change replaces every change in a later month.</p>
+{% endif %}
+
+{# Not hx-post: saving goes to another page, and htmx would keep this one's address (0017). #}
+{% if start.is_some() %}
+<h2>Stop carrying over</h2>
+<form action="/budget/carry-over/{{ category.id }}?month={{ month }}" method="post">
+  <label for="stop-from">From</label>
+  <input id="stop-from" name="from" type="month" value="{{ stop_from }}" placeholder="YYYY-MM" required
+    {% if errors.stop_from.is_some() %}aria-invalid="true" aria-describedby="stop-error"{% endif %}>
+  {% if let Some(message) = errors.stop_from %}
+  <p class="error" id="stop-error">{{ message }}</p>
+  {% endif %}
+  <small>Earlier months keep what they carried over. What is left then isn't used again.</small>
+  <button name="action" value="stop">Stop</button>
+</form>
+{% endif %}
+
+<h2>{% if start.is_some() %}Change when it started{% else %}Start carrying over{% endif %}</h2>
+<form action="/budget/carry-over/{{ category.id }}?month={{ month }}" method="post">
+  <input type="hidden" name="replaces" value="{{ form.replaces }}">
+
+  <label for="from">From</label>
+  <input id="from" name="from" type="month" value="{{ form.from }}" placeholder="YYYY-MM" required
+    {% if errors.from.is_some() %}aria-invalid="true" aria-describedby="from-error"{% endif %}>
+  {% if let Some(message) = errors.from %}
+  <p class="error" id="from-error">{{ message }}</p>
+  {% endif %}
+
+  <label for="amount">Starting amount</label>
+  <input id="amount" name="amount" value="{{ form.amount }}" autocomplete="off"
+    aria-describedby="amount-help{% if errors.amount.is_some() %} amount-error{% endif %}"
+    {% if errors.amount.is_some() %}aria-invalid="true"{% endif %}>
+  <small id="amount-help">Added to that month's budget. Use a minus sign if it starts overspent.</small>
+  {% if let Some(message) = errors.amount %}
+  <p class="error" id="amount-error">{{ message }}</p>
+  {% endif %}
+
+  <button name="action" value="start">Save</button>
+</form>
+<p><a href="/budget?month={{ month }}">Cancel</a></p>
+{% endblock %}

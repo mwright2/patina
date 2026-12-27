@@ -1,0 +1,50 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT category_id AS \"category_id: CategoryId\", month,\n                  starting_amount AS \"starting_amount: Money\"\n           FROM budget_carry_overs\n           WHERE month <= ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "category_id: CategoryId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "budget_carry_overs",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "name": "month",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "budget_carry_overs",
+            "name": "month"
+          }
+        }
+      },
+      {
+        "name": "starting_amount: Money",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "budget_carry_overs",
+            "name": "starting_amount"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "fd375ba100d0feb986b3b2a7c61250940ad10fd59ad08207f0640920534937bf"
+}

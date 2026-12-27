@@ -1,3 +1,4 @@
+pub mod amount;
 pub mod ids;
 pub mod money;
 pub mod name;

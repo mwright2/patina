@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "INSERT INTO budget_carry_overs (category_id, month, starting_amount) VALUES (?, ?, ?)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "2ab8dd04e50f66dba73cc89220887fe9546d8a139f0408b383de0beccefb5142"
+}

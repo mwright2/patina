@@ -186,3 +186,36 @@ async fn categorizing_with_an_unknown_id_is_not_found(pool: SqlitePool) {
     }
     assert_eq!(categories_of(&pool, 1).await, [None]);
 }
+
+#[sqlx::test]
+async fn can_show_one_category_or_what_has_none(pool: SqlitePool) {
+    add_transactions(&pool).await;
+    add_categories(&pool).await;
+    // CAFE is split between Groceries and nothing.
+    sqlx::raw_sql(
+        "UPDATE transaction_lines SET amount = -300, category_id = 1 WHERE transaction_id = 2;
+         INSERT INTO transaction_lines (transaction_id, position, amount) VALUES (2, 1, -150);",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let (_, body) = get(&pool, "/transactions?month=2026-12&category=1").await;
+    assert!(body.contains("CAFE") && !body.contains("PAYROLL"), "{body}");
+    assert!(
+        body.contains("<strong>Groceries</strong>, -$3.00 in total"),
+        "{body}"
+    );
+    assert!(body.contains("Split, part of -$4.50"), "{body}");
+    assert!(body.contains("month=2026-11&amp;category=1"), "{body}");
+
+    let (_, body) = get(&pool, "/transactions?month=2026-12&category=none").await;
+    assert!(body.contains("CAFE") && body.contains("PAYROLL"), "{body}");
+    assert!(body.contains("$1,498.50 in total"), "{body}");
+
+    for category in ["999", "food", ""] {
+        let uri = format!("/transactions?month=2026-12&category={category}");
+        let (status, _) = get(&pool, &uri).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{category:?}");
+    }
+}

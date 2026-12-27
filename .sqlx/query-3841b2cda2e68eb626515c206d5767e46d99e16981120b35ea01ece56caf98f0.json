@@ -1,0 +1,62 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT category_id AS \"category_id: CategoryId\", month,\n                  one_month AS \"one_month: bool\", amount AS \"amount: Money\"\n           FROM budget_amounts\n           WHERE month <= ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "category_id: CategoryId",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "budget_amounts",
+            "name": "category_id"
+          }
+        }
+      },
+      {
+        "name": "month",
+        "ordinal": 1,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "budget_amounts",
+            "name": "month"
+          }
+        }
+      },
+      {
+        "name": "one_month: bool",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "budget_amounts",
+            "name": "one_month"
+          }
+        }
+      },
+      {
+        "name": "amount: Money",
+        "ordinal": 3,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "budget_amounts",
+            "name": "amount"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "3841b2cda2e68eb626515c206d5767e46d99e16981120b35ea01ece56caf98f0"
+}

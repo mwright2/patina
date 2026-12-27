@@ -11,12 +11,18 @@
 {% endif %}
 
 <nav class="months" aria-label="Months">
-  <a href="/transactions?month={{ month.prev() }}">Previous month</a>
-  <a href="/transactions?month={{ month.next() }}">Next month</a>
+  <a href="/transactions?month={{ month.prev() }}{% if let Some(filter) = filter %}&amp;category={{ filter.query }}{% endif %}">Previous month</a>
+  <a href="/transactions?month={{ month.next() }}{% if let Some(filter) = filter %}&amp;category={{ filter.query }}{% endif %}">Next month</a>
 </nav>
 
+{% if let Some(filter) = filter %}
+<p>Only <strong>{{ filter.name }}</strong>, {{ filter.total }} in total.
+  <a href="/transactions?month={{ month }}">Show all</a>
+</p>
+{% endif %}
+
 {% if rows.is_empty() %}
-<p>No transactions this month.</p>
+<p>No {% if filter.is_some() %}such {% endif %}transactions this month.</p>
 {% else %}
 {% if groups.is_empty() %}
 <p>To categorize these, <a href="/categories">set up your categories</a> first.</p>
@@ -30,8 +36,8 @@
     <tr id="transaction-{{ row.id }}">
       <td>{{ row.date.format("%b %-d") }}</td><td>{{ row.payee }}</td><td>{{ row.account }}</td>
       <td>
-        {% if row.is_split %}
-        Split
+        {% if let Some(whole) = row.split_from %}
+        Split{% if filter.is_some() %}, part of {{ whole }}{% endif %}
         {% else if !groups.is_empty() %}
         {# htmx saves every change, one at a time. The picker already shows it, so nothing is
            swapped unless it fails. Then the whole page is replaced. #}

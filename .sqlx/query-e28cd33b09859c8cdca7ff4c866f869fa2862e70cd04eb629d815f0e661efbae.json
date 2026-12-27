@@ -1,0 +1,35 @@
+{
+  "db_name": "SQLite",
+  "query": "SELECT count(DISTINCT t.id) AS \"count!: i64\",\n                  coalesce(sum(-min(l.amount, 0)), 0) AS \"money_out!: Money\",\n                  coalesce(sum(max(l.amount, 0)), 0) AS \"money_in!: Money\"\n           FROM transactions t\n           JOIN transaction_lines l ON l.transaction_id = t.id\n           WHERE l.category_id IS NULL AND t.posted_on >= ? AND t.posted_on < ?",
+  "describe": {
+    "columns": [
+      {
+        "name": "count!: i64",
+        "ordinal": 0,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "money_out!: Money",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "money_in!: Money",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 2
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e28cd33b09859c8cdca7ff4c866f869fa2862e70cd04eb629d815f0e661efbae"
+}

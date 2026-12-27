@@ -1,11 +1,10 @@
 use ::csv::{Reader, StringRecord};
 
 use super::{
-    amount::parse_amount,
     file::{ParseError, RowError, RowProblem, collapse_whitespace, decode, parse_date},
     model::{Format, Statement, StatementRow},
 };
-use crate::kernel::Money;
+use crate::kernel::{Money, amount::parse_amount};
 
 /// Which columns a bank's CSV uses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
